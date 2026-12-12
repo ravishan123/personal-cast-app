@@ -97,20 +97,25 @@
   }
 
   // Local mode: the MyCast Node server relays between role=phone and role=tv sockets.
+  // If the socket never opens, this site has no MyCast server behind it (for example a
+  // static host like Netlify with firebase: null in config.js): report 'no-server'.
   function localSignal(opts) {
     var ws = null;
     var closed = false;
+    var everOpened = false;
+    var failures = 0;
     function open() {
       var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       ws = new WebSocket(proto + '//' + location.host + '/?role=' + opts.role);
-      ws.onopen = function () { opts.onState('online'); };
+      ws.onopen = function () { everOpened = true; failures = 0; opts.onState('online'); };
       ws.onmessage = function (e) {
         var m;
         try { m = JSON.parse(e.data); } catch (err) { return; }
         if (m && m.type === 'signal' && m.room === opts.room && m.to === opts.id) opts.onMessage(m.msg, m.from);
       };
       ws.onclose = function () {
-        opts.onState('offline');
+        failures++;
+        opts.onState(!everOpened && failures >= 3 ? 'no-server' : 'offline');
         if (!closed) setTimeout(open, 2000);
       };
       ws.onerror = function () {};
