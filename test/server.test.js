@@ -68,7 +68,7 @@ function client(role) {
 
 function startServer() {
   return new Promise((resolve, reject) => {
-    const proc = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
+    const proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
       env: Object.assign({}, process.env, { PORT: String(PORT), MEDIA_DIR: MEDIA, KEEP_AWAKE: '0' }),
     });
     let out = '';
@@ -94,13 +94,32 @@ async function main() {
     let r = await get('/');
     assert.strictEqual(r.status, 200);
     assert.match(r.type, /text\/html/);
-    assert.match(r.body, /Cast to TV/);
-    ok('GET / -> 200 phone.html');
+    assert.match(r.body, /Connect to your TV/);
+    ok('GET / -> 200 phone remote (index.html)');
 
     r = await get('/tv');
     assert.strictEqual(r.status, 200);
     assert.match(r.body, /MyCast TV/);
     ok('GET /tv -> 200 tv.html');
+
+    for (const p of ['/sw.js', '/config.js', '/js/signal.js', '/vendor/qrcode.js']) {
+      r = await get(p);
+      assert.strictEqual(r.status, 200, p);
+      assert.match(r.type, /javascript/, p);
+    }
+    ok('service worker, config and scripts are served');
+
+    r = await get('/api/info');
+    assert.strictEqual(r.status, 200);
+    assert.ok(Array.isArray(JSON.parse(r.body).lan));
+    ok('GET /api/info lists the Wi-Fi addresses for the TV QR code');
+
+    r = await get('/classic');
+    assert.strictEqual(r.status, 200);
+    assert.match(r.body, /Send a video from this phone/);
+    r = await get('/classic/tv');
+    assert.strictEqual(r.status, 200);
+    ok('classic (server-based) version is still served under /classic');
 
     r = await get('/does-not-exist');
     assert.strictEqual(r.status, 404);
@@ -226,6 +245,10 @@ async function main() {
     assert.strictEqual(resumed.received, 700 * K + 100000);
     ok('after an interrupted chunk, picking the same file resumes the same transfer');
 
+    let pending = JSON.parse((await get('/api/transfers')).body).items;
+    assert.deepStrictEqual(pending.map((t) => [t.id, t.name, t.received]), [[info.id, 'Big Film.mp4', 700 * K + 100000]]);
+    ok('unfinished sends are listed (so a refreshed phone can offer to continue)');
+
     // Finish by following the server's "next" hints, like the phone does.
     let guard = 0;
     info = resumed;
@@ -237,6 +260,10 @@ async function main() {
     assert.strictEqual(r.status, 200);
     assert.ok(r.buf.equals(FILE));
     ok('the TV plays the whole video, which completes as it uploads');
+
+    pending = JSON.parse((await get('/api/transfers')).body).items;
+    assert.deepStrictEqual(pending, []);
+    ok('finished sends leave the unfinished list');
 
     assert.ok(fs.existsSync(path.join(MEDIA, 'Big Film.mp4')));
     assert.ok(!fs.readdirSync(MEDIA).some((n) => n.endsWith('.mycast-part')));
@@ -262,7 +289,7 @@ async function main() {
     r = await request('DELETE', '/api/media?file=' + encodeURIComponent(film.url));
     assert.strictEqual(r.status, 204);
     assert.ok(!fs.existsSync(path.join(MEDIA, 'Big Film.mp4')));
-    assert.ok(fs.existsSync(path.join(__dirname, 'package.json')));
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'package.json')));
     ok('delete removes only videos in the upload folder');
 
     console.log('WebSocket relay');

@@ -1,0 +1,256 @@
+'use strict';
+
+// Real-browser end-to-end test.
+// Opens a "TV" window and a "phone" window (separate browser profiles, like two devices),
+// pairs them through the local server, then sends videos over WebRTC and checks playback,
+// the remote, the QR link, refresh/reload recovery, automatic storage cleanup and delete.
+//
+// Needs Chrome, Chromium, Edge or Brave installed. Run with: npm run test:e2e
+// (set CHROME_PATH=/path/to/browser if it is not found automatically).
+
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+
+let puppeteer;
+try {
+  puppeteer = require('puppeteer-core');
+} catch (e) {
+  console.error('puppeteer-core is not installed. Run: npm install');
+  process.exit(1);
+}
+
+const ROOT = path.join(__dirname, '..');
+const PORT = 41000 + Math.floor(Math.random() * 5000);
+const BASE = 'http://localhost:' + PORT;
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mycast-e2e-'));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let step = 0;
+const ok = (m) => console.log('  ✓ ' + (++step) + '. ' + m);
+
+function findBrowser() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const candidates = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+    '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    '/usr/bin/microsoft-edge', '/usr/bin/brave-browser',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  ];
+  return candidates.find((p) => fs.existsSync(p));
+}
+
+async function until(fn, ms, what) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try { last = await fn(); if (last) return last; } catch (e) { last = e.message; }
+    await wait(200);
+  }
+  throw new Error('Timed out waiting for: ' + what + ' (last: ' + JSON.stringify(last) + ')');
+}
+
+function startServer() {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
+      env: Object.assign({}, process.env, { PORT: String(PORT), MEDIA_DIR: path.join(TMP, 'media'), KEEP_AWAKE: '0' }),
+    });
+    let out = '';
+    proc.stdout.on('data', (c) => { out += c; if (/TV \(receiver\).*\n/.test(out)) resolve(proc); });
+    proc.stderr.on('data', (c) => { out += c; });
+    setTimeout(() => reject(new Error('server start timeout\n' + out)), 5000);
+  });
+}
+
+// Records a canvas animation to WebM with MediaRecorder, so no video files or ffmpeg are needed.
+async function makeVideo(page, seconds) {
+  const b64 = await page.evaluate(async (seconds) => {
+    const c = document.createElement('canvas');
+    c.width = 640; c.height = 360;
+    const g = c.getContext('2d');
+    const rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 1500000 });
+    const parts = [];
+    rec.ondataavailable = (e) => parts.push(e.data);
+    let n = 0;
+    const timer = setInterval(() => {
+      n++;
+      g.fillStyle = 'hsl(' + (n * 7 % 360) + ',70%,50%)';
+      g.fillRect(0, 0, 640, 360);
+      for (let i = 0; i < 150; i++) { g.fillStyle = 'rgb(' + (Math.random() * 255 | 0) + ',0,0)'; g.fillRect(Math.random() * 640, Math.random() * 360, 20, 20); }
+      g.fillStyle = '#fff'; g.font = '80px sans-serif'; g.fillText(String(n), 250, 200);
+    }, 33);
+    rec.start(500);
+    await new Promise((r) => setTimeout(r, seconds * 1000));
+    rec.stop();
+    await new Promise((r) => { rec.onstop = r; });
+    clearInterval(timer);
+    const buf = new Uint8Array(await new Blob(parts, { type: 'video/webm' }).arrayBuffer());
+    let s = '';
+    for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return btoa(s);
+  }, seconds);
+  return Buffer.from(b64, 'base64');
+}
+
+(async () => {
+  const executablePath = findBrowser();
+  if (!executablePath) {
+    console.error('No Chrome/Chromium/Edge/Brave found. Set CHROME_PATH=/path/to/browser');
+    process.exit(1);
+  }
+  console.log('Browser: ' + executablePath);
+  const server = await startServer();
+  const browser = await puppeteer.launch({
+    executablePath,
+    headless: true,
+    args: ['--autoplay-policy=no-user-gesture-required', '--no-first-run', '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+  });
+  const logs = [];
+  const watch = (name, p) => {
+    p.on('console', (m) => logs.push(name + ' console.' + m.type() + ': ' + m.text()));
+    p.on('pageerror', (e) => logs.push(name + ' PAGE ERROR: ' + e.message));
+    p.on('dialog', (d) => d.accept());
+  };
+  try {
+    const tvCtx = await browser.createBrowserContext();
+    const phoneCtx = await browser.createBrowserContext();
+    const tv = await tvCtx.newPage();
+    const phone = await phoneCtx.newPage();
+    await tv.setViewport({ width: 1280, height: 720 });
+    await phone.setViewport({ width: 390, height: 844 });
+    watch('tv', tv);
+    watch('phone', phone);
+
+    await phone.goto(BASE + '/');
+    const vid = await makeVideo(phone, 30);
+    const file = (n) => path.join(TMP, 'Film ' + n + '.webm');
+    ['A', 'B', 'C'].forEach((n) => fs.writeFileSync(file(n), vid));
+    fs.writeFileSync(path.join(TMP, 'Film A.srt'), '1\n00:00:00,500 --> 00:00:05,000\nආයුබෝවන් subtitle\n');
+    console.log('Test video: ' + Math.round(vid.length / 1024) + ' KB\n');
+
+    // Lets the test pretend the TV's storage is nearly full.
+    await tv.evaluateOnNewDocument(() => {
+      const real = navigator.storage.estimate.bind(navigator.storage);
+      navigator.storage.estimate = () => real().then((e) => ({ usage: e.usage, quota: window.__quota || e.quota }));
+    });
+
+    await tv.goto(BASE + '/tv');
+    const code = await until(() => tv.$eval('#code', (e) => /^\d{3} \d{3}$/.test(e.textContent) && e.textContent.replace(' ', '')), 8000, 'TV code');
+    ok('TV shows pairing code ' + code);
+    assert.ok(await tv.$eval('#qr', (e) => !!e.querySelector('svg path, svg rect')));
+    ok('TV shows a QR code');
+    await until(() => tv.evaluate(() => navigator.serviceWorker.controller !== null), 10000, 'service worker');
+    ok('service worker is active on the TV');
+
+    await phone.type('#code', code); // connects as soon as 6 digits are typed
+    await until(() => phone.$eval('#status-text', (e) => e.textContent === 'TV connected'), 15000, 'phone connects');
+    await until(() => tv.$eval('#conn-text', (e) => /1 phone connected/.test(e.textContent)), 5000, 'TV sees phone');
+    ok('phone and TV connected directly (WebRTC)');
+
+    await phone.type('#url', BASE + '/cast/v/nothing');
+    await phone.click('#cast');
+    await until(() => tv.evaluate(() => document.getElementById('video').src.indexOf('/cast/v/nothing') !== -1), 5000, 'TV loads link');
+    ok('a link cast from the phone reaches the TV');
+    await phone.click('#stop-btn');
+    await until(() => tv.$eval('#idle', (e) => e.style.display !== 'none'), 5000, 'idle screen');
+    ok('Stop returns the TV to the pairing screen');
+
+    await (await phone.$('#send-file')).uploadFile(file('A'), path.join(TMP, 'Film A.srt'));
+    await until(() => tv.evaluate(() => { const v = document.getElementById('video'); return v.currentTime > 1 && !v.paused; }), 20000, 'TV plays');
+    ok('the TV plays the video sent from the phone');
+    await until(() => phone.$eval('#sends', (e) => /✓ 100%/.test(e.textContent)), 20000, 'send complete');
+    ok('the phone shows the send reached 100%');
+    assert.strictEqual(await tv.evaluate(() => { const t = document.querySelector('#video track'); return t && t.track && t.track.mode; }), 'showing');
+    ok('subtitles are showing on the TV');
+
+    await phone.click('#toggle');
+    await until(() => tv.evaluate(() => document.getElementById('video').paused), 5000, 'pause');
+    await phone.click('#toggle');
+    await until(() => tv.evaluate(() => !document.getElementById('video').paused), 5000, 'play');
+    ok('play/pause from the phone works');
+    await until(() => phone.$eval('#now-title', (e) => e.textContent === 'Film A'), 5000, 'now playing');
+    ok('the phone shows what is playing');
+
+    // TV player controls, like YouTube.
+    await tv.mouse.move(640, 360);
+    await tv.mouse.move(650, 370);
+    await until(() => tv.$eval('#chrome', (e) => e.classList.contains('show')), 2000, 'controls appear');
+    ok('moving the mouse on the TV shows the controls');
+    await tv.click('#c-play');
+    await until(() => tv.evaluate(() => document.getElementById('video').paused), 3000, 'TV pause button');
+    await tv.click('#c-play');
+    await until(() => tv.evaluate(() => !document.getElementById('video').paused), 3000, 'TV play button');
+    ok('the TV play/pause button works');
+    await tv.mouse.move(640, 300); // over the picture, away from the control bars
+    await until(() => tv.evaluate(() => document.body.classList.contains('hide-cursor') && !document.getElementById('chrome').classList.contains('show')), 6000, 'controls and cursor hide');
+    ok('controls and cursor hide again while playing');
+
+    await phone.reload();
+    await until(() => phone.$eval('#status-text', (e) => e.textContent === 'TV connected'), 15000, 'reconnect');
+    assert.ok(await tv.evaluate(() => !document.getElementById('video').paused));
+    await until(() => phone.$eval('#library', (e) => /Film A/.test(e.textContent)), 5000, 'library');
+    ok('after a phone refresh the TV keeps playing and the phone reconnects');
+
+    await phone.close();
+    await tv.evaluate(() => { const v = document.getElementById('video'); const src = v.src; v.src = ''; v.src = src; return v.play().catch((e) => e.message); });
+    await wait(500);
+    const t0 = await tv.evaluate(() => document.getElementById('video').currentTime);
+    await wait(2000);
+    const t1 = await tv.evaluate(() => document.getElementById('video').currentTime);
+    assert.ok(t1 > t0 + 1, 'video should advance without the phone: ' + t0 + ' -> ' + t1);
+    ok('with the phone gone, the TV plays the video from its own storage');
+
+    await tv.reload();
+    await until(() => tv.evaluate(() => navigator.serviceWorker.controller !== null), 10000, 'sw after reload');
+    const phone2 = await phoneCtx.newPage();
+    await phone2.setViewport({ width: 390, height: 844 });
+    watch('phone2', phone2);
+    await phoneCtx.overridePermissions(BASE, []);
+    await phone2.evaluateOnNewDocument(() => localStorage.removeItem('mycast.phone.room'));
+    await phone2.goto(BASE + '/?code=' + code); // what scanning the TV's QR code opens
+    await until(() => phone2.$eval('#status-text', (e) => e.textContent === 'TV connected'), 15000, 'QR link connects');
+    ok('opening the QR code link connects the phone without typing');
+    await until(() => phone2.$eval('#library', (e) => /Film A/.test(e.textContent)), 5000, 'library after TV reload');
+    await phone2.evaluate(() => document.querySelector('#library li .row-btn').click());
+    await until(() => tv.evaluate(() => document.getElementById('video').currentTime > 1), 10000, 'replay');
+    ok('after a TV reload the saved video is still there and plays');
+
+    await (await phone2.$('#send-file')).uploadFile(file('B'));
+    await until(() => phone2.$eval('#library', (e) => /Film B/.test(e.textContent) && !/received/.test(e.textContent)), 20000, 'B complete');
+    await phone2.click('#stop-btn');
+    await wait(500);
+    const est = await tv.evaluate(() => navigator.storage.estimate());
+    await tv.evaluate((q) => { window.__quota = q; }, est.usage + 150 * 1024 * 1024 + Math.floor(vid.length * 0.5));
+    await (await phone2.$('#send-file')).uploadFile(file('C'));
+    await until(() => phone2.$eval('#library', (e) => /Film C/.test(e.textContent) && !/Film A/.test(e.textContent)), 20000, 'A removed');
+    assert.ok(/Film B/.test(await phone2.$eval('#library', (e) => e.textContent)), 'B must be kept');
+    ok('storage full: the video watched longest ago was removed automatically');
+
+    await tv.evaluate(() => { window.__quota = 0; });
+    await phone2.evaluate(() => {
+      const li = Array.from(document.querySelectorAll('#library li')).find((x) => /Film B/.test(x.textContent));
+      li.querySelector('.lib-del').click();
+    });
+    await until(() => phone2.$eval('#library', (e) => !/Film B/.test(e.textContent)), 5000, 'delete B');
+    ok('deleting a video from the phone removes it from the TV');
+
+    const errors = logs.filter((l) => /PAGE ERROR|console\.error/.test(l) && !/Failed to load resource/.test(l));
+    assert.deepStrictEqual(errors, [], 'no page errors');
+    ok('no JavaScript errors on either page');
+    console.log('\nAll ' + step + ' end-to-end checks passed.');
+  } catch (err) {
+    console.error('\nE2E FAILED: ' + (err.stack || err));
+    console.error('--- browser logs ---\n' + logs.slice(-40).join('\n'));
+    process.exitCode = 1;
+  } finally {
+    await browser.close();
+    server.kill();
+    fs.rmSync(TMP, { recursive: true, force: true });
+  }
+})();

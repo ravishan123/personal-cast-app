@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Cast videos from your phone to any TV browser. Videos go straight over your Wi-Fi.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MyCast">
+<title>MyCast</title>
+<!-- Inline manifest: filled in by the script below (needs absolute URLs and generated PNG icons). -->
+<link id="manifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22MyCast%22%2C%22display%22%3A%22standalone%22%7D">
+<link id="touch-icon" rel="apple-touch-icon" href="">
+<link id="favicon" rel="icon" href="">
+<style>
+  :root {
+    --bg: #000; --card: #1c1c1e; --fill: #2c2c2e; --fill2: #3a3a3c;
+    --label: #fff; --label2: rgba(235,235,245,.6); --label3: rgba(235,235,245,.3);
+    --sep: rgba(84,84,88,.55); --accent: #0a84ff; --accent-press: #0060df;
+    --red: #ff453a; --green: #30d158; --orange: #ff9f0a;
+    --radius: 18px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans Sinhala", "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f2f2f7; --card: #fff; --fill: #e9e9eb; --fill2: #d1d1d6;
+      --label: #000; --label2: rgba(60,60,67,.6); --label3: rgba(60,60,67,.3);
+      --sep: rgba(60,60,67,.18); --accent: #007aff; --accent-press: #0062cc;
+      --red: #ff3b30; --green: #34c759; --orange: #ff9500;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  body { margin: 0 auto; max-width: 540px; color: var(--label); font: 17px/1.35 var(--font);
+    -webkit-font-smoothing: antialiased; letter-spacing: -0.01em;
+    padding: max(12px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom)); }
+  [hidden] { display: none !important; }
+  svg { display: block; }
+  button, input { font: inherit; color: inherit; }
+  button { -webkit-user-select: none; user-select: none; touch-action: manipulation; cursor: pointer; }
+
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px 14px; }
+  .brand { display: flex; align-items: center; }
+  .brand svg { width: 30px; height: 30px; margin-right: 10px; }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .chip { display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; color: var(--label2);
+    background: var(--card); border: 0; border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--label3); margin-right: 7px; flex: none; }
+  .chip.ok .dot { background: var(--green); } .chip.warn .dot { background: var(--orange); } .chip.bad .dot { background: var(--red); }
+  .chip.warn .dot { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* Cards and lists */
+  .card { background: var(--card); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
+  h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px; }
+  h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--label2); margin: 0 0 12px; }
+  .group { margin: 22px 0 14px; }
+  .group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 6px; }
+  .group-head h3 { margin-bottom: 8px; }
+  .foot { font-size: 13px; color: var(--label2); margin: 10px 2px 0; }
+  .list { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: var(--radius); overflow: hidden; }
+  .list li { display: flex; align-items: center; position: relative; }
+  .list li + li::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--sep); transform: scaleY(.5); }
+  .list .empty { padding: 16px; color: var(--label2); font-size: 15px; }
+  .row-btn { flex: 1; min-width: 0; display: flex; align-items: center; text-align: left; background: none; border: 0;
+    padding: 13px 16px; min-height: 54px; }
+  .row-btn:active { background: var(--fill); }
+  .row-text { flex: 1; min-width: 0; }
+  .row-title { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-sub { display: block; font-size: 13px; color: var(--label2); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-btn.danger { color: var(--red); justify-content: center; }
+  .row-btn.accent { color: var(--accent); justify-content: center; }
+  .chev { width: 8px; height: 13px; margin-left: 10px; color: var(--label3); flex: none; }
+  .row-del { background: none; border: 0; width: 52px; height: 54px; color: var(--label3); flex: none; display: flex; align-items: center; justify-content: center; }
+  .row-del svg { width: 18px; height: 18px; }
+  .row-del:active { color: var(--red); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 5px; padding: 1px 5px; margin-right: 6px;
+    background: var(--fill2); color: var(--label); vertical-align: 1px; }
+  .badge.live { background: var(--accent); color: #fff; }
+
+  /* Buttons and fields */
+  .btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 14px; min-height: 50px;
+    padding: 0 20px; font-size: 17px; font-weight: 600; background: var(--fill); color: var(--label); cursor: pointer; transition: transform .12s, background .12s; }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:active { background: var(--accent-press); }
+  .btn-block { display: flex; width: 100%; }
+  .btn svg { width: 20px; height: 20px; margin-right: 8px; }
+  .field { width: 100%; min-width: 0; font-size: 17px; padding: 14px 15px; border-radius: 14px; border: 0; outline: none;
+    background: var(--fill); color: var(--label); }
+  .field::placeholder { color: var(--label3); }
+  .field:focus { box-shadow: 0 0 0 2px var(--accent); }
+  .field-row { display: flex; }
+  .field-row .btn { margin-left: 10px; }
+  .link { background: none; border: 0; color: var(--accent); font-size: 15px; padding: 4px; }
+
+  /* Pairing */
+  .hero { text-align: center; padding: 34px 22px 26px; }
+  .hero-icon { width: 76px; height: 76px; border-radius: 20px; margin: 0 auto 18px; background: linear-gradient(160deg, #0a84ff, #5e5ce6);
+    display: flex; align-items: center; justify-content: center; }
+  .hero-icon svg { width: 42px; height: 42px; color: #fff; }
+  .hero p { color: var(--label2); font-size: 15px; margin: 0 auto 22px; max-width: 330px; }
+  .hero b { color: var(--label); font-weight: 600; word-break: break-all; }
+  .code-input { text-align: center; font-size: 34px; font-weight: 600; letter-spacing: .3em; padding: 14px 10px 14px 20px;
+    font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+  .steps { text-align: left; margin: 22px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--label2); }
+  .steps li { display: flex; margin-top: 10px; }
+  .steps span { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--fill); color: var(--label);
+    font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-right: 10px; }
+
+  /* Now playing */
+  .now-head { display: flex; align-items: center; }
+  .art { width: 56px; height: 56px; border-radius: 12px; flex: none; margin-right: 14px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(160deg, #0a84ff, #5e5ce6); color: #fff; }
+  .art svg { width: 26px; height: 26px; }
+  .now-text { min-width: 0; flex: 1; }
+  .eyebrow { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--label2); }
+  .now-title { font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .now-title.error { color: var(--red); white-space: normal; font-size: 15px; }
+  .scrub { margin: 18px 0 6px; }
+  .track { height: 5px; border-radius: 3px; background: var(--fill2); overflow: hidden; }
+  #now-fill { height: 100%; width: 0; background: var(--label); border-radius: 3px; transition: width .4s linear; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--label2); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .transport { display: flex; align-items: center; justify-content: center; margin: 6px 0 12px; }
+  .ibtn { background: none; border: 0; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--label); transition: transform .12s, background .12s; }
+  .ibtn:active { transform: scale(.9); background: var(--fill); }
+  .ibtn svg { width: 34px; height: 34px; }
+  .ibtn.big { width: 78px; height: 78px; margin: 0 22px; }
+  .ibtn.big svg { width: 46px; height: 46px; }
+  .volume { display: flex; align-items: center; }
+  .volume svg { width: 20px; height: 20px; color: var(--label2); flex: none; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 30px; margin: 0 12px; background: none; }
+  input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: var(--fill2); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; margin-top: -10.5px;
+    background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--fill2); }
+  input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .stop { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--red); font-size: 16px; font-weight: 500; padding: 8px 16px; }
+
+  /* Sends */
+  .send { margin-top: 14px; }
+  .send-top { display: flex; justify-content: space-between; font-size: 14px; }
+  .send-top span:first-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 10px; }
+  .send-top span:last-child { color: var(--label2); font-variant-numeric: tabular-nums; flex: none; }
+  .send .track { margin-top: 8px; }
+  .send-fill { height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .4s; }
+  .send.done .send-fill { background: var(--green); }
+  .send-note { font-size: 13px; color: var(--label2); margin-top: 6px; }
+  .notice { margin-top: 14px; padding: 12px 14px; border-radius: 14px; font-size: 14px; background: rgba(255,159,10,.14); color: var(--orange); }
+
+  #flash { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: 88vw;
+    padding: 12px 18px; border-radius: 14px; font-size: 15px; text-align: center; pointer-events: none; opacity: 0;
+    color: var(--label); background: rgba(44,44,46,.92); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    box-shadow: 0 8px 30px rgba(0,0,0,.3); transition: opacity .25s, transform .25s; }
+  @media (prefers-color-scheme: light) { #flash { background: rgba(255,255,255,.95); } }
+  #flash.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a84ff"/><rect x="7" y="9" width="18" height="12" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 25h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M13.5 13v4l3.5-2z" fill="#fff"/></svg>
+    <h1>MyCast</h1>
+  </div>
+  <button id="status" class="chip" type="button"><span class="dot"></span><span id="status-text">Not connected</span></button>
+</header>
+
+<!-- Pairing -->
+<section id="pair-view" class="card hero" hidden>
+  <div class="hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+  <h2>Connect to your TV</h2>
+  <p>Open <b id="tv-url"></b> on the TV. Scan its QR code with your camera, or type the code.</p>
+  <input id="code" class="field code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" aria-label="TV code">
+  <button id="pair-btn" class="btn btn-primary btn-block" type="button">Connect</button>
+  <ol class="steps">
+    <li><span>1</span>Put the phone and TV on the same Wi-Fi.</li>
+    <li><span>2</span>Your videos go straight to the TV, never to the internet.</li>
+  </ol>
+</section>
+
+<!-- Remote -->
+<main id="main-view" hidden>
+  <section class="card" id="now">
+    <div class="now-head">
+      <div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+      <div class="now-text">
+        <div class="eyebrow" id="now-state">Idle</div>
+        <div class="now-title" id="now-title">Nothing playing</div>
+      </div>
+    </div>
+    <div class="scrub">
+      <div class="track"><div id="now-fill"></div></div>
+      <div class="times"><span id="now-pos">0:00</span><span id="now-dur"></span></div>
+    </div>
+    <div class="transport">
+      <button class="ibtn" type="button" data-msg='{"type":"seek","by":-10}' aria-label="Back 10 seconds">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/><text x="12" y="15.3" font-size="7" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>
+      </button>
+      <button class="ibtn big" type="button" id="toggle" aria-label="Play"></button>
+      <button class="ibtn" type="button" data-msg='{"type":"seek","by":10}' aria-label="Forward 10 seconds">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/><text x="12" y="15.3" font-size="7" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>
+      </button>
+    </div>
+    <div class="volume">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h3l5-4v14l-5-4H4z"/></svg>
+      <input id="volume" type="range" min="0" max="100" step="1" value="100" aria-label="TV volume">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+    </div>
+    <button class="stop" type="button" id="stop-btn" data-msg='{"type":"stop"}'>Stop</button>
+  </section>
+
+  <section class="card">
+    <h3>Send from this phone</h3>
+    <label class="btn btn-primary btn-block" for="send-file">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      Choose a video
+    </label>
+    <input id="send-file" type="file" multiple accept="video/*,.mp4,.m4v,.webm,.mkv,.mov,.srt,.vtt" hidden>
+    <p class="foot">Plays on the TV in seconds, straight over your Wi-Fi. At 100% you can lock your phone. Select a .srt file too for subtitles.</p>
+    <div id="pending" class="notice" hidden></div>
+    <div id="sends"></div>
+  </section>
+
+  <section class="card">
+    <h3>Cast a link</h3>
+    <div class="field-row">
+      <input id="url" class="field" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="YouTube, .mp4 or .m3u8 link">
+      <button id="cast" class="btn btn-primary" type="button">Cast</button>
+    </div>
+  </section>
+
+  <section class="group">
+    <div class="group-head"><h3>On the TV</h3></div>
+    <ul id="library" class="list"></ul>
+    <p class="foot" id="storage"></p>
+  </section>
+
+  <section class="group">
+    <div class="group-head"><h3>Recent links</h3><button id="clear-history" class="link" type="button">Clear</button></div>
+    <ul id="history" class="list"></ul>
+  </section>
+
+  <section class="group">
+    <ul class="list">
+      <li><button id="open-site" class="row-btn accent" type="button">Open link as a website on the TV…</button></li>
+      <li><button id="change-code" class="row-btn danger" type="button">Disconnect this TV</button></li>
+    </ul>
+  </section>
+</main>
+
+<div id="flash" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="js/signal.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var HISTORY_KEY = 'mycast.history';
+  var VOLUME_KEY = 'mycast.volume';
+  var CHUNK = window.MyCast.CHUNK;
+  var VIDEO_RE = /\.(mp4|m4v|webm|mkv|mov)$/i;
+  var SUB_RE = /\.(srt|vtt)$/i;
+  var $ = function (id) { return document.getElementById(id); };
+  // Troubleshooting: run localStorage.mycastDebug = '1' in the console, then reload.
+  var DEBUG = localStorage.getItem('mycastDebug') === '1';
+  function dbg() { if (DEBUG) console.log.apply(console, ['[mycast]'].concat(Array.prototype.slice.call(arguments))); }
+
+  var ICON = {
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+    chev: '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>'
+  };
+
+  var flashTimer = null;
+  var phoneId = localStorage.getItem('mycast.phone.id') || window.MyCast.randomId(12);
+  localStorage.setItem('mycast.phone.id', phoneId);
+  var room = localStorage.getItem('mycast.phone.room') || '';
+
+  var signal = null;
+  var signalOnline = false;
+  var peer = null;
+  var ctrl = null;
+  var data = null;
+  var connecting = false;
+  var offerNonce = null;
+  var reconnectTimer = null;
+  var answerTimer = null;
+
+  var lastStatus = null;
+  var volumeSynced = false;
+  var tvLibrary = { items: [] };
+  var offered = new Map(); // file id -> { id, file, name, title, mime, subtitleVtt, h }
+  var byHandle = new Map();
+
+  // ---------- Small helpers ----------
+
+  function flash(text) {
+    var el = $('flash');
+    el.textContent = text;
+    el.className = 'show';
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { el.className = ''; }, 2400);
+  }
+
+  function fmt(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    sec = Math.floor(sec);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function formatSize(bytes) {
+    if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + ' GB';
+    if (bytes >= 1048576) return Math.round(bytes / 1048576) + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+
+  function stripExt(name) { return name.replace(/\.[^.]+$/, ''); }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function readBlob(blob) {
+    if (blob.arrayBuffer) return blob.arrayBuffer();
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(fr.error); };
+      fr.readAsArrayBuffer(blob);
+    });
+  }
+
+  // .srt/.vtt file -> WebVTT text (the TV's browser only understands WebVTT).
+  function readSubtitle(file) {
+    return readBlob(file).then(function (buf) {
+      var b = new Uint8Array(buf);
+      var text;
+      if (b[0] === 0xff && b[1] === 0xfe) text = new TextDecoder('utf-16le').decode(b.subarray(2));
+      else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder('utf-16be').decode(b.subarray(2));
+      else text = new TextDecoder('utf-8').decode(b).replace(/^﻿/, '');
+      text = text.replace(/\r\n?/g, '\n');
+      if (/\.vtt$/i.test(file.name)) return /^WEBVTT/.test(text) ? text : 'WEBVTT\n\n' + text;
+      return 'WEBVTT\n\n' + text.replace(/(\d+:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+    });
+  }
+
+  function normalizeUrl(raw) {
+    var s = (raw || '').trim();
+    if (!s) return null;
+    var m = /https?:\/\/\S+/i.exec(s); // shared text often has words around the link
+    if (m) s = m[0];
+    else if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s)) s = 'https://' + s;
+    try {
+      var u = new URL(s);
+      return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
+    } catch (e) { return null; }
+  }
+
+  // ---------- Home screen icon + inline manifest ----------
+
+  function drawIcon(size) {
+    var c = document.createElement('canvas');
+    c.width = c.height = size;
+    var g = c.getContext('2d');
+    var s = size / 32;
+    var grad = g.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, '#0a84ff');
+    grad.addColorStop(1, '#5e5ce6');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    g.strokeStyle = '#fff';
+    g.lineWidth = 2 * s;
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    g.strokeRect(7 * s, 9 * s, 18 * s, 12 * s);
+    g.beginPath(); g.moveTo(12 * s, 25 * s); g.lineTo(20 * s, 25 * s); g.stroke();
+    g.fillStyle = '#fff';
+    g.beginPath(); g.moveTo(13.5 * s, 13 * s); g.lineTo(13.5 * s, 17 * s); g.lineTo(17 * s, 15 * s); g.closePath(); g.fill();
+    return c.toDataURL('image/png');
+  }
+
+  function setupManifest() {
+    try {
+      var icon192 = drawIcon(192);
+      var icon512 = drawIcon(512);
+      var base = new URL('./', location.href).href;
+      var manifest = {
+        name: 'MyCast', short_name: 'MyCast', description: 'Cast videos from your phone to your TV',
+        start_url: base, scope: base, display: 'standalone', orientation: 'portrait',
+        background_color: '#000000', theme_color: '#000000',
+        icons: [
+          { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' }
+        ]
+      };
+      $('manifest').href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+      $('touch-icon').href = icon192;
+      $('favicon').href = icon192;
+    } catch (e) { /* the page still works without it */ }
+  }
+
+  // ---------- Status ----------
+
+  function isOpen(ch) { return !!ch && ch.readyState === 'open'; }
+
+  function setStatus() {
+    var text;
+    var cls = 'chip';
+    if (!room) text = 'Not connected';
+    else if (isOpen(ctrl)) { text = 'TV connected'; cls = 'chip ok'; }
+    else if (!signalOnline) { text = 'Offline'; cls = 'chip bad'; }
+    else { text = 'Looking for the TV…'; cls = 'chip warn'; }
+    $('status').className = cls;
+    $('status-text').textContent = text;
+  }
+
+  function showPairing() {
+    $('pair-view').hidden = !!room;
+    $('main-view').hidden = !room;
+    var tv = new URL('tv', location.href);
+    $('tv-url').textContent = tv.host + tv.pathname;
+    setStatus();
+  }
+
+  var STATE_LABEL = { idle: 'Idle', loading: 'Loading', playing: 'Now playing', paused: 'Paused',
+                      ended: 'Ended', error: 'Error', left: 'TV left MyCast' };
+
+  function showNowPlaying(st) {
+    var title = $('now-title');
+    title.className = 'now-title' + (st.state === 'error' ? ' error' : '');
+    if (st.state === 'error') title.textContent = st.error || 'Playback error';
+    else if (st.state === 'idle') title.textContent = 'Nothing playing';
+    else title.textContent = st.title || '…';
+    $('now-state').textContent = STATE_LABEL[st.state] || st.state;
+    var d = Number(st.duration), t = Number(st.time) || 0;
+    var hasTime = ['idle', 'error', 'left'].indexOf(st.state) === -1;
+    $('now-pos').textContent = hasTime ? fmt(t) : '0:00';
+    $('now-dur').textContent = !hasTime ? '' : d > 0 ? '-' + fmt(d - t) : d < 0 ? 'LIVE' : '';
+    $('now-fill').style.width = hasTime && d > 0 ? Math.min(100, (t / d) * 100) + '%' : '0%';
+    setToggle(st.state === 'playing' || st.state === 'loading');
+  }
+
+  function setToggle(playing) {
+    var b = $('toggle');
+    var want = playing ? 'Pause' : 'Play';
+    if (b.getAttribute('aria-label') === want && b.firstChild) return;
+    b.setAttribute('aria-label', want);
+    b.innerHTML = playing ? ICON.pause : ICON.play;
+  }
+
+  // ---------- Pairing and connection ----------
+
+  function setRoom(code) {
+    room = code;
+    if (code) localStorage.setItem('mycast.phone.room', code); else localStorage.removeItem('mycast.phone.room');
+    showPairing();
+    startSignal();
+  }
+
+  function startSignal() {
+    if (signal) { signal.close(); signal = null; }
+    closePeer();
+    signalOnline = false;
+    setStatus();
+    if (!room) return;
+    var thisRoom = room;
+    window.MyCast.connectSignal({
+      room: room, id: phoneId, role: 'phone', clearInbox: true,
+      onState: function (st) {
+        signalOnline = st === 'online';
+        setStatus();
+        if (signalOnline) connectPeer();
+      },
+      onMessage: function (msg, from) {
+        if (from === 'tv' && msg && msg.kind === 'answer' && msg.n === offerNonce && peer) {
+          peer.acceptAnswer(msg.sdp).catch(function () {});
+        }
+      }
+    }).then(function (sig) {
+      if (room !== thisRoom) { sig.close(); return; }
+      signal = sig;
+      connectPeer();
+    }).catch(function (err) {
+      flash('Pairing service unavailable: ' + err.message);
+    });
+  }
+
+  function closePeer() {
+    clearTimeout(answerTimer);
+    if (peer) peer.close();
+    peer = null;
+    ctrl = null;
+    data = null;
+    connecting = false;
+  }
+
+  function scheduleReconnect(ms) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connectPeer, ms);
+  }
+
+  function connectPeer() {
+    if (!signal || !room || connecting || isOpen(ctrl)) return;
+    clearTimeout(reconnectTimer);
+    closePeer();
+    connecting = true;
+    setStatus();
+    var lost = false;
+    var p = window.MyCast.createPeer({
+      onChannel: function (ch) {
+        ch.binaryType = 'arraybuffer';
+        if (ch.label === 'ctrl') {
+          ctrl = ch;
+          ch.onopen = onConnected;
+          ch.onmessage = onCtrlMessage;
+          ch.onclose = onLost;
+        } else {
+          data = ch;
+          ch.bufferedAmountLowThreshold = 256 * 1024;
+          ch.onclose = onLost;
+        }
+      },
+      onState: function (st) {
+        if (st === 'failed' || st === 'closed') onLost();
+        else if (st === 'disconnected') {
+          // Often recovers by itself (Wi-Fi blip); give it a moment.
+          setTimeout(function () {
+            if (peer === p && ['disconnected', 'failed'].indexOf(p.pc.iceConnectionState) !== -1) onLost();
+          }, 4000);
+        }
+      }
+    });
+    function onLost() {
+      if (lost || peer !== p) return;
+      lost = true;
+      closePeer();
+      setStatus();
+      renderSends();
+      scheduleReconnect(2000);
+    }
+    peer = p;
+    var n = offerNonce = window.MyCast.randomId(8);
+    p.makeOffer().then(function (sdp) {
+      if (peer !== p) return;
+      signal.send('tv', { kind: 'offer', sdp: sdp, n: n });
+      answerTimer = setTimeout(function () {
+        if (peer === p && !isOpen(ctrl)) { // TV not answering (off, or wrong code)
+          closePeer();
+          setStatus();
+          scheduleReconnect(3000);
+        }
+      }, 10000);
+    }).catch(function () {
+      closePeer();
+      scheduleReconnect(3000);
+    });
+  }
+
+  function onConnected() {
+    connecting = false;
+    clearTimeout(answerTimer);
+    volumeSynced = false;
+    setStatus();
+    sendCtrl({ type: 'get-library' });
+    // Resume any sends from before the connection dropped (e.g. the phone was locked).
+    offered.forEach(function (o) { offerToTv(o, false); });
+    renderSends();
+  }
+
+  function sendCtrl(msg) {
+    if (!isOpen(ctrl)) {
+      flash(room ? 'Not connected to the TV yet' : 'Enter the TV code first');
+      return false;
+    }
+    ctrl.send(JSON.stringify(msg));
+    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+    return true;
+  }
+
+  function onCtrlMessage(e) {
+    var m;
+    try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (!m) return;
+    if (m.type === 'status') {
+      var prevFile = lastStatus && lastStatus.fileId;
+      lastStatus = m;
+      showNowPlaying(m);
+      if (!volumeSynced && typeof m.volume === 'number' && isFinite(m.volume)) {
+        volumeSynced = true;
+        $('volume').value = String(Math.round(m.volume * 100));
+      }
+      if ((m.fileId || null) !== (prevFile || null)) renderLibrary();
+    } else if (m.type === 'library') {
+      tvLibrary = m;
+      renderLibrary();
+      renderSends();
+    } else if (m.type === 'file-ack') {
+      var o = offered.get(m.id);
+      if (o) { o.h = m.h; byHandle.set(m.h, o); }
+    } else if (m.type === 'file-error') {
+      offered.delete(m.id);
+      flash(m.error || 'The TV could not accept the video');
+      renderSends();
+    } else if (m.type === 'need') {
+      queueChunks(m);
+    }
+  }
+
+  // ---------- Sending a video (the TV pulls chunks from us) ----------
+
+  var sendQueue = [];
+  var serving = false;
+
+  function queueChunks(m) {
+    var o = byHandle.get(m.h);
+    dbg('need', m.h, m.list && m.list.length, o ? 'known' : 'UNKNOWN handle', 'queue', sendQueue.length);
+    if (!o || !Array.isArray(m.list)) return;
+    m.list.forEach(function (i) { sendQueue.push({ o: o, i: i >>> 0 }); });
+    if (!serving) serveChunks();
+  }
+
+  function serveChunks() {
+    serving = true;
+    if (!sendQueue.length || !isOpen(data)) {
+      serving = false;
+      if (!isOpen(data)) sendQueue = [];
+      return;
+    }
+    if (data.bufferedAmount > 1024 * 1024) { // keep the send buffer small: steady flow, no stalls
+      data.onbufferedamountlow = function () { data.onbufferedamountlow = null; serveChunks(); };
+      return;
+    }
+    // Read up to 64 neighbouring chunks (1 MB) in one go.
+    var first = sendQueue.shift();
+    var o = first.o;
+    var run = [first.i];
+    while (sendQueue.length && run.length < 64 && sendQueue[0].o === o && sendQueue[0].i === run[run.length - 1] + 1) {
+      run.push(sendQueue.shift().i);
+    }
+    var start = run[0] * CHUNK;
+    var end = Math.min(o.file.size, (run[run.length - 1] + 1) * CHUNK);
+    if (start >= o.file.size) { serveChunks(); return; }
+    var ch = data;
+    readBlob(o.file.slice(start, end)).then(function (buf) {
+      for (var k = 0; k < run.length; k++) {
+        var off = (run[k] - run[0]) * CHUNK;
+        if (off >= buf.byteLength || !isOpen(ch)) break;
+        var len = Math.min(CHUNK, buf.byteLength - off);
+        var msg = new Uint8Array(8 + len);
+        var dv = new DataView(msg.buffer);
+        dv.setUint32(0, o.h);
+        dv.setUint32(4, run[k]);
+        msg.set(new Uint8Array(buf, off, len), 8);
+        ch.send(msg.buffer);
+      }
+      serveChunks();
+    }).catch(function (err) {
+      dbg('send error', err && err.message);
+      flash('Could not read the video file. Pick it again.');
+      serveChunks();
+    });
+  }
+
+  function mimeFor(file) {
+    if (/^video\//.test(file.type)) return file.type;
+    if (/\.(webm|mkv)$/i.test(file.name)) return 'video/webm';
+    if (/\.mov$/i.test(file.name)) return 'video/quicktime';
+    return 'video/mp4';
+  }
+
+  function offerToTv(o, play) {
+    return sendCtrl({
+      type: 'offer-file', id: o.id, name: o.name, size: o.file.size, mime: o.mime,
+      title: o.title, subtitleVtt: o.subtitleVtt || undefined, play: play
+    });
+  }
+
+  function startSend(fileList) {
+    var list = Array.prototype.slice.call(fileList);
+    var video = list.filter(function (f) { return VIDEO_RE.test(f.name) || /^video\//.test(f.type); })[0];
+    var sub = list.filter(function (f) { return SUB_RE.test(f.name); })[0];
+    $('send-file').value = '';
+    if (!video) { flash('Pick a video file'); return; }
+    if (!isOpen(ctrl)) { flash(room ? 'Not connected to the TV yet' : 'Enter the TV code first'); return; }
+    var name = VIDEO_RE.test(video.name) ? video.name : video.name + '.mp4';
+    var subtitle = sub
+      ? readSubtitle(sub).catch(function () { flash('Could not read the subtitle file'); return ''; })
+      : Promise.resolve('');
+    subtitle.then(function (vtt) {
+      if (vtt && vtt.length > 1500000) { flash('Subtitle file is too big, sending without it'); vtt = ''; }
+      var id = window.MyCast.fileKey(video);
+      var o = offered.get(id) || { id: id, h: null };
+      o.file = video;
+      o.name = name;
+      o.title = stripExt(name);
+      o.mime = mimeFor(video);
+      o.subtitleVtt = vtt || o.subtitleVtt || '';
+      offered.set(id, o);
+      if (offerToTv(o, true)) flash('Sending to the TV…');
+      renderSends();
+    });
+  }
+
+  function tvItem(id) {
+    var items = tvLibrary.items || [];
+    for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i];
+    return null;
+  }
+
+  function renderSends() {
+    var box = $('sends');
+    box.innerHTML = '';
+    offered.forEach(function (o) {
+      var item = tvItem(o.id);
+      var pct = item ? Math.floor((item.received / item.size) * 100) : 0;
+      var done = !!(item && item.complete);
+      var row = el('div', 'send' + (done ? ' done' : ''));
+      var top = el('div', 'send-top');
+      top.appendChild(el('span', '', o.title));
+      top.appendChild(el('span', '', done ? '✓ 100%' : pct + '% of ' + formatSize(o.file.size)));
+      var track = el('div', 'track');
+      var fill = el('div', 'send-fill');
+      fill.style.width = (done ? 100 : pct) + '%';
+      track.appendChild(fill);
+      row.appendChild(top);
+      row.appendChild(track);
+      row.appendChild(el('div', 'send-note', done
+        ? 'Saved on the TV. You can lock your phone now.'
+        : !isOpen(ctrl) ? 'Paused. It continues when the TV is reachable again.'
+        : 'Playing on the TV while it sends. Keep MyCast open until it is done.'));
+      box.appendChild(row);
+    });
+
+    // Unfinished videos the TV knows about, but this page has no file for (after a refresh).
+    var waiting = (tvLibrary.items || []).filter(function (it) { return !it.complete && !offered.has(it.id); });
+    var pending = $('pending');
+    pending.hidden = !waiting.length;
+    pending.textContent = waiting.map(function (it) {
+      return '"' + it.title + '" is ' + Math.floor((it.received / it.size) * 100) + '% on the TV';
+    }).join(', ') + '. Choose the same video again to finish sending. The TV keeps playing.';
+    updateWakeLock();
+  }
+
+  // Keep the screen on while a send is unfinished (needs https, e.g. Firebase Hosting).
+  var wakeLock = null;
+  function updateWakeLock() {
+    var needed = false;
+    offered.forEach(function (o) { var it = tvItem(o.id); if (!it || !it.complete) needed = true; });
+    if (needed && !wakeLock && navigator.wakeLock && document.visibilityState === 'visible') {
+      wakeLock = 'pending';
+      navigator.wakeLock.request('screen').then(function (lock) {
+        wakeLock = lock;
+        lock.addEventListener('release', function () { wakeLock = null; });
+      }).catch(function () { wakeLock = null; });
+    } else if (!needed && wakeLock && wakeLock !== 'pending') {
+      wakeLock.release().catch(function () {});
+      wakeLock = null;
+    }
+  }
+
+  // ---------- Videos saved on the TV ----------
+
+  function renderLibrary() {
+    var list = $('library');
+    var items = tvLibrary.items || [];
+    list.innerHTML = '';
+    if (!items.length) {
+      list.appendChild(el('li', 'empty', isOpen(ctrl) ? 'No videos on the TV yet.' : 'Connect to see the TV\'s videos.'));
+    }
+    var playingId = lastStatus && lastStatus.fileId;
+    items.forEach(function (it) {
+      var li = el('li');
+      var b = el('button', 'row-btn');
+      b.type = 'button';
+      var text = el('span', 'row-text');
+      text.appendChild(el('span', 'row-title', it.title));
+      var sub = el('span', 'row-sub');
+      if (it.id === playingId) sub.appendChild(el('span', 'badge live', 'ON TV'));
+      if (it.hasSubtitle) sub.appendChild(el('span', 'badge', 'CC'));
+      sub.appendChild(document.createTextNode(formatSize(it.size) +
+        (it.complete ? '' : ' · ' + Math.floor((it.received / it.size) * 100) + '% received')));
+      text.appendChild(sub);
+      b.appendChild(text);
+      b.insertAdjacentHTML('beforeend', ICON.chev);
+      b.addEventListener('click', function () {
+        if (sendCtrl({ type: 'play-file', id: it.id })) flash('Playing ' + it.title);
+      });
+      li.appendChild(b);
+      var del = el('button', 'row-del lib-del');
+      del.type = 'button';
+      del.innerHTML = ICON.trash;
+      del.setAttribute('aria-label', 'Delete ' + it.title);
+      del.addEventListener('click', function () {
+        if (confirm('Delete "' + it.title + '" from the TV?')) {
+          offered.delete(it.id);
+          sendCtrl({ type: 'delete-file', id: it.id });
+        }
+      });
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+    $('storage').textContent = tvLibrary.quota
+      ? formatSize(tvLibrary.usage) + ' of ' + formatSize(tvLibrary.quota) +
+        ' used. When space runs out, the videos watched longest ago are removed automatically, and videos unwatched for ' +
+        (tvLibrary.keepDays || 30) + ' days are cleared.'
+      : '';
+  }
+
+  // ---------- Links ----------
+
+  function getHistory() {
+    try {
+      var h = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      return Array.isArray(h) ? h.filter(function (x) { return typeof x === 'string'; }) : [];
+    } catch (e) { return []; }
+  }
+
+  function addHistory(url) {
+    var h = getHistory().filter(function (x) { return x !== url; });
+    h.unshift(url);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0, 10))); } catch (e) {}
+    renderHistory();
+  }
+
+  function renderHistory() {
+    var list = $('history');
+    var h = getHistory();
+    list.innerHTML = '';
+    if (!h.length) {
+      list.appendChild(el('li', 'empty', 'Links you cast appear here.'));
+      return;
+    }
+    h.forEach(function (url) {
+      var li = el('li');
+      var b = el('button', 'row-btn');
+      b.type = 'button';
+      var text = el('span', 'row-text');
+      var u;
+      try { u = new URL(url); } catch (e) { u = null; }
+      text.appendChild(el('span', 'row-title', u ? (u.hostname.replace(/^www\./, '') + u.pathname).replace(/\/$/, '') : url));
+      text.appendChild(el('span', 'row-sub', url));
+      b.appendChild(text);
+      b.insertAdjacentHTML('beforeend', ICON.chev);
+      b.addEventListener('click', function () {
+        $('url').value = url;
+        cast(url);
+      });
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+  }
+
+  function cast(raw) {
+    var url = normalizeUrl(raw);
+    if (!url) { flash('Please enter a valid http(s) link'); return; }
+    if (sendCtrl({ type: 'load', url: url })) {
+      addHistory(url);
+      flash('Casting…');
+    }
+  }
+
+  // ---------- Wire up ----------
+
+  function parseCode(v) {
+    var digits = String(v || '').replace(/\D/g, '');
+    return digits.length === 6 ? digits : null;
+  }
+
+  $('pair-btn').addEventListener('click', function () {
+    var code = parseCode($('code').value);
+    if (!code) { flash('The code has 6 digits'); return; }
+    setRoom(code);
+  });
+  $('code').addEventListener('input', function () {
+    if (parseCode(this.value)) $('pair-btn').click(); // connect as soon as 6 digits are typed
+  });
+  $('change-code').addEventListener('click', function () {
+    if (!confirm('Disconnect from this TV?')) return;
+    $('code').value = '';
+    setRoom('');
+    $('code').focus();
+  });
+  $('status').addEventListener('click', function () {
+    if (room && !isOpen(ctrl)) { connecting = false; connectPeer(); flash('Reconnecting…'); }
+  });
+
+  $('cast').addEventListener('click', function () { cast($('url').value); });
+  $('url').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); cast($('url').value); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-msg]'), function (b) {
+    b.addEventListener('click', function () { sendCtrl(JSON.parse(b.getAttribute('data-msg'))); });
+  });
+  $('toggle').addEventListener('click', function () {
+    var playing = $('toggle').getAttribute('aria-label') === 'Pause';
+    if (sendCtrl({ type: playing ? 'pause' : 'play' })) setToggle(!playing);
+  });
+
+  var vol = $('volume');
+  var lastVolSent = 0;
+  var volTimer = null;
+  function sendVolume() {
+    clearTimeout(volTimer);
+    volTimer = null;
+    lastVolSent = Date.now();
+    try { localStorage.setItem(VOLUME_KEY, String(vol.value)); } catch (e) {}
+    if (isOpen(ctrl)) ctrl.send(JSON.stringify({ type: 'volume', value: Number(vol.value) / 100 }));
+  }
+  vol.addEventListener('input', function () {
+    var wait = 150 - (Date.now() - lastVolSent);
+    if (wait <= 0) sendVolume();
+    else if (!volTimer) volTimer = setTimeout(sendVolume, wait);
+  });
+  vol.addEventListener('change', sendVolume);
+  var savedVol = localStorage.getItem(VOLUME_KEY);
+  if (savedVol !== null) vol.value = savedVol;
+
+  $('send-file').addEventListener('change', function () {
+    if (this.files && this.files.length) startSend(this.files);
+  });
+
+  $('clear-history').addEventListener('click', function () {
+    try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
+    renderHistory();
+  });
+
+  $('open-site').addEventListener('click', function () {
+    var url = normalizeUrl($('url').value);
+    if (!url) { flash('Type a website link in the "Cast a link" box first'); return; }
+    var ok = confirm(
+      'Open ' + url + ' as a normal website on the TV?\n\n' +
+      'The TV leaves MyCast, so this remote stops working until you open MyCast on the TV again.\n\n' +
+      'Note: DRM services (Prime Video, Netflix, Disney+) often refuse to play in a TV browser.'
+    );
+    if (ok) sendCtrl({ type: 'open', url: url });
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    updateWakeLock();
+    if (room && !isOpen(ctrl)) { connecting = false; connectPeer(); }
+  });
+  window.addEventListener('beforeunload', function (e) {
+    var unfinished = false;
+    offered.forEach(function (o) { var it = tvItem(o.id); if (!it || !it.complete) unfinished = true; });
+    if (unfinished) { e.preventDefault(); e.returnValue = ''; }
+  });
+  setInterval(function () { setStatus(); renderSends(); }, 3000);
+
+  // Links from the TV's QR code look like ".../?code=123456".
+  var params = new URLSearchParams(location.search);
+  if (params.get('url') || params.get('text')) $('url').value = params.get('url') || params.get('text');
+  var presetCode = parseCode(params.get('code'));
+  if (presetCode) {
+    room = presetCode;
+    localStorage.setItem('mycast.phone.room', presetCode);
+    if (history.replaceState) history.replaceState(null, '', location.pathname);
+  }
+
+  setupManifest();
+  setToggle(false);
+  renderHistory();
+  renderLibrary();
+  showPairing();
+  startSignal();
+})();
+</script>
+</body>
+</html>

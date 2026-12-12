@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyCast TV</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden;
+    font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif; cursor: none; }
+  .full { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+  #video { display: none; background: #000; object-fit: contain; }
+  video::cue { font-size: 4.2vh; line-height: 1.35; color: #fff; background: rgba(0,0,0,0.6);
+    font-family: "Noto Sans Sinhala", "Iskoola Pota", Roboto, sans-serif; }
+  #yt { display: none; background: #000; }
+  #yt iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+
+  #idle { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #idle h1 { font-size: 6vw; margin: 0 0 0.4em; font-weight: 600; letter-spacing: 0.02em; }
+  #idle h1 span { color: #e53935; }
+  #conn { font-size: 2.2vw; color: #bbb; }
+  .dot { display: inline-block; width: 1.1vw; height: 1.1vw; border-radius: 50%; background: #e53935;
+    margin-right: 0.8vw; vertical-align: middle; }
+  #conn.ok .dot { background: #43a047; }
+  #idle-error { font-size: 2vw; color: #ff8a80; margin-top: 2vw; max-width: 80vw; min-height: 1em; }
+  #hint { font-size: 1.8vw; color: #888; margin-top: 3vw; }
+  #phone-url { font-size: 1.6vw; color: #666; margin-top: 1vw; }
+
+  #overlay { position: fixed; left: 0; right: 0; bottom: 0; padding: 6vw 4vw 3vw;
+    background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.85)); opacity: 0; transition: opacity 0.3s; }
+  #overlay.show { opacity: 1; }
+  #ov-title { font-size: 2.4vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 1.2vw; }
+  .bar { height: 0.6vw; background: rgba(255,255,255,0.25); border-radius: 0.3vw; overflow: hidden; }
+  #ov-fill { height: 100%; width: 0; background: #e53935; }
+  .row { display: flex; justify-content: space-between; font-size: 1.8vw; margin-top: 0.8vw; color: #ccc; }
+
+  #toast { position: fixed; top: 4vw; left: 50%; transform: translateX(-50%); background: rgba(33,33,33,0.95);
+    padding: 1vw 2vw; border-radius: 1vw; font-size: 2vw; opacity: 0; transition: opacity 0.3s;
+    max-width: 80vw; text-align: center; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<video id="video" class="full" playsinline preload="auto"></video>
+<div id="yt" class="full"></div>
+
+<div id="idle" class="full">
+  <h1>My<span>Cast</span> ready</h1>
+  <div id="conn"><span class="dot"></span><span id="conn-text">Connecting…</span></div>
+  <div id="idle-error"></div>
+  <div id="hint">Press OK on the remote (or click) once to allow sound and full screen.</div>
+  <div id="phone-url"></div>
+</div>
+
+<div id="overlay">
+  <div id="ov-title"></div>
+  <div class="bar"><div id="ov-fill"></div></div>
+  <div class="row"><span id="ov-state"></span><span id="ov-time"></span></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
+  var YT_SRC = 'https://www.youtube.com/iframe_api';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $('video');
+
+  var state = {
+    ws: null,
+    reconnectTimer: null,
+    player: null,
+    token: 0,          // increments on every load, so stale async work can bail out
+    volume: 1,
+    gesture: false,    // has the user pressed a key/clicked on this page yet?
+    phones: 0,
+    overlayUntil: 0,
+    toastTimer: null
+  };
+
+  // ---------- Helpers ----------
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { s.remove(); reject(new Error('Could not load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function isHttpUrl(url) {
+    try {
+      var u = new URL(url);
+      return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch (e) { return false; }
+  }
+
+  // Library links arrive as "/media/…" paths: resolve them against this page's server.
+  function toAbsoluteUrl(url) {
+    if (typeof url !== 'string' || !url) return null;
+    try {
+      var u = new URL(url, location.href);
+      return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
+    } catch (e) { return null; }
+  }
+
+  function isHlsUrl(url) {
+    try {
+      var u = new URL(url);
+      return /\.m3u8$/i.test(u.pathname) || /m3u8/i.test(u.search);
+    } catch (e) { return false; }
+  }
+
+  function titleFromUrl(url) {
+    try {
+      var u = new URL(url);
+      var last = u.pathname.split('/').filter(Boolean).pop();
+      return last ? decodeURIComponent(last) : u.hostname;
+    } catch (e) { return url; }
+  }
+
+  function parseTime(t) {
+    if (!t) return 0;
+    if (/^\d+$/.test(t)) return parseInt(t, 10);
+    var m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(t);
+    if (!m) return 0;
+    return (parseInt(m[1] || 0, 10) * 3600) + (parseInt(m[2] || 0, 10) * 60) + parseInt(m[3] || 0, 10);
+  }
+
+  // Handles youtube.com/watch?v=, youtu.be/ID, /shorts/ID, /embed/ID, /live/ID (www., m., music., nocookie)
+  function parseYouTube(url) {
+    var u;
+    try { u = new URL(url); } catch (e) { return null; }
+    var host = u.hostname.toLowerCase().replace(/^(www\.|m\.|music\.)/, '');
+    var id = null;
+    if (host === 'youtu.be') {
+      id = u.pathname.split('/')[1];
+    } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (u.pathname === '/watch') {
+        id = u.searchParams.get('v');
+      } else {
+        var m = /^\/(?:shorts|embed|live|v)\/([^/]+)/.exec(u.pathname);
+        if (m) id = m[1];
+      }
+    }
+    if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
+    return { id: id, start: parseTime(u.searchParams.get('t') || u.searchParams.get('start')) };
+  }
+
+  function fmt(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    sec = Math.floor(sec);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var mm = (h && m < 10 ? '0' : '') + m;
+    return (h ? h + ':' : '') + mm + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function toast(text, ms) {
+    var el = $('toast');
+    el.textContent = text;
+    el.className = 'show';
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { el.className = ''; }, ms || 3000);
+  }
+
+  // ---------- Screens ----------
+
+  function showIdle(errorText) {
+    $('idle').style.display = 'flex';
+    $('idle-error').textContent = errorText || '';
+    $('overlay').className = '';
+  }
+
+  function hideIdle() {
+    $('idle').style.display = 'none';
+    $('idle-error').textContent = '';
+  }
+
+  function setConn(text, ok) {
+    $('conn-text').textContent = text;
+    $('conn').className = ok ? 'ok' : '';
+  }
+
+  function bumpOverlay(ms) {
+    state.overlayUntil = Date.now() + (ms || 4000);
+    renderOverlay();
+  }
+
+  var STATE_LABEL = { loading: 'Loading…', playing: '▶ Playing', paused: '❚❚ Paused', ended: 'Ended' };
+
+  function renderOverlay() {
+    var p = state.player;
+    var ov = $('overlay');
+    if (!p) { ov.className = ''; return; }
+    var st = p.status();
+    var live = !isFinite(st.duration) || st.duration <= 0;
+    $('ov-title').textContent = st.title || '';
+    $('ov-state').textContent = STATE_LABEL[st.state] || '';
+    $('ov-time').textContent = live ? fmt(st.time) + (st.duration === Infinity ? '  •  LIVE' : '')
+                                    : fmt(st.time) + ' / ' + fmt(st.duration);
+    $('ov-fill').style.width = live ? '0%' : Math.min(100, (st.time / st.duration) * 100) + '%';
+    var visible = Date.now() < state.overlayUntil || st.state === 'paused' || st.state === 'ended' || st.state === 'loading';
+    ov.className = visible ? 'show' : '';
+  }
+
+  // ---------- Autoplay / gesture handling ----------
+  // Chrome blocks autoplay with sound until the page has had one user gesture.
+  // If playback is blocked we start muted and unmute on the first key press.
+
+  function goFullscreen() {
+    var el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!fn) return;
+    try {
+      var r = fn.call(el);
+      if (r && r.catch) r.catch(function () {});
+    } catch (e) {}
+  }
+
+  function onGesture() {
+    var first = !state.gesture;
+    state.gesture = true;
+    $('hint').style.display = 'none';
+    goFullscreen();
+    if (state.player && state.player.autoMuted) {
+      state.player.unmute();
+      toast('Sound on');
+    }
+    return first;
+  }
+
+  // ---------- Video player (mp4 / webm / HLS) ----------
+
+  var hlsPromise = null;
+  function loadHlsJs() {
+    if (window.Hls) return Promise.resolve();
+    if (!hlsPromise) {
+      hlsPromise = loadScript(HLS_SRC).catch(function (e) { hlsPromise = null; throw e; });
+    }
+    return hlsPromise;
+  }
+
+  function createVideoPlayer(url, isHls, token, opts) {
+    var hls = null;
+    var failed = false;
+    var title = opts.title || titleFromUrl(url);
+
+    var p = {
+      kind: 'video',
+      autoMuted: false,
+      play: function () { tryPlay(); },
+      pause: function () { video.pause(); },
+      seekBy: function (by) {
+        var d = video.duration;
+        var t = video.currentTime + by;
+        if (isFinite(d)) t = Math.min(t, d - 0.5);
+        video.currentTime = Math.max(0, t);
+      },
+      setVolume: function (v) { video.volume = v; },
+      unmute: function () { video.muted = false; p.autoMuted = false; },
+      status: function () {
+        var st = failed ? 'error'
+          : video.ended ? 'ended'
+          : video.paused ? 'paused'
+          : video.readyState < 3 ? 'loading' : 'playing';
+        return { state: st, title: title, time: video.currentTime || 0, duration: video.duration };
+      },
+      destroy: function () {
+        video.onerror = video.onplaying = video.onpause = video.onended = video.onwaiting = null;
+        if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+        video.pause();
+        while (video.firstChild) video.removeChild(video.firstChild); // old subtitle tracks
+        if (opts.subtitleBlob) URL.revokeObjectURL(opts.subtitleBlob);
+        video.removeAttribute('src');
+        video.load();
+        video.style.display = 'none';
+      }
+    };
+
+    function tryPlay() {
+      video.muted = p.autoMuted;
+      var r = video.play();
+      if (r && r.catch) {
+        r.catch(function (err) {
+          if (token !== state.token) return;
+          if (err && err.name === 'NotAllowedError' && !video.muted) {
+            p.autoMuted = true;
+            video.muted = true;
+            video.play().catch(function () {});
+            toast('Playing muted. Press OK on the TV remote to turn sound on.', 6000);
+          }
+        });
+      }
+    }
+
+    function fail(msg) {
+      if (token !== state.token) return;
+      failed = true;
+      reportError(msg);
+    }
+
+    video.volume = state.volume;
+    video.muted = false;
+    video.style.display = 'block';
+    if (opts.subtitle) {
+      var track = document.createElement('track');
+      track.kind = 'subtitles';
+      track.label = 'Subtitles';
+      track.srclang = 'und';
+      track.src = opts.subtitle;
+      track.default = true;
+      track.onerror = function () { toast('Could not load the subtitle file.', 4000); };
+      video.appendChild(track);
+      if (track.track) track.track.mode = 'showing';
+    }
+    video.onerror = function () {
+      var codes = { 1: 'aborted', 2: 'network error', 3: 'decode error', 4: 'format not supported or URL unreachable' };
+      fail('Cannot play this video (' + (codes[video.error && video.error.code] || 'unknown error') + ').');
+    };
+    video.onplaying = video.onpause = video.onwaiting = function () { renderOverlay(); sendStatus(); };
+    video.onended = function () { bumpOverlay(); sendStatus(); };
+
+    function playNative() {
+      video.src = url;
+      tryPlay();
+    }
+
+    if (!isHls) {
+      playNative();
+    } else {
+      loadHlsJs().then(function () {
+        if (token !== state.token) return;
+        if (window.Hls && window.Hls.isSupported()) {
+          hls = new window.Hls({ enableWorker: true });
+          hls.on(window.Hls.Events.ERROR, function (evt, data) {
+            if (!data || !data.fatal) return;
+            if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && !p.retried) {
+              p.retried = true;
+              hls.startLoad();
+            } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && !p.recovered) {
+              p.recovered = true;
+              hls.recoverMediaError();
+            } else {
+              fail('HLS stream failed (' + (data.details || data.type) + ').');
+            }
+          });
+          hls.on(window.Hls.Events.MANIFEST_PARSED, function () { tryPlay(); });
+          hls.loadSource(url);
+          hls.attachMedia(video);
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          playNative();
+        } else {
+          fail('This browser cannot play HLS streams.');
+        }
+      }).catch(function () {
+        if (token !== state.token) return;
+        // No CDN access: fall back to native HLS if the browser has it.
+        if (video.canPlayType('application/vnd.apple.mpegurl')) playNative();
+        else fail('Could not load hls.js from the internet, and this browser has no built-in HLS.');
+      });
+    }
+
+    return p;
+  }
+
+  // ---------- YouTube player ----------
+
+  var ytPromise = null;
+  function loadYouTubeApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (!ytPromise) {
+      ytPromise = new Promise(function (resolve, reject) {
+        var prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = function () {
+          if (typeof prev === 'function') prev();
+          resolve();
+        };
+        var timer = setTimeout(function () { reject(new Error('timeout')); }, 20000);
+        loadScript(YT_SRC).catch(function (e) { clearTimeout(timer); reject(e); });
+      }).catch(function (e) { ytPromise = null; throw e; });
+    }
+    return ytPromise;
+  }
+
+  var YT_ERRORS = {
+    2: 'Invalid YouTube video ID.',
+    5: 'YouTube could not play this video in the HTML5 player.',
+    100: 'YouTube video not found or private.',
+    101: 'The owner does not allow this video to be embedded.',
+    150: 'The owner does not allow this video to be embedded.'
+  };
+
+  function createYouTubePlayer(info, token) {
+    var wrap = $('yt');
+    wrap.innerHTML = '<div id="yt-player"></div>';
+    wrap.style.display = 'block';
+    var yt = null;
+    var ready = false;
+    var failed = false;
+    var ytState = -1;
+
+    var p = {
+      kind: 'youtube',
+      autoMuted: false,
+      play: function () { if (ready) yt.playVideo(); },
+      pause: function () { if (ready) yt.pauseVideo(); },
+      seekBy: function (by) {
+        if (!ready) return;
+        var t = yt.getCurrentTime() + by;
+        var d = yt.getDuration();
+        if (d > 0) t = Math.min(t, d - 1);
+        yt.seekTo(Math.max(0, t), true);
+      },
+      setVolume: function (v) { if (ready) yt.setVolume(Math.round(v * 100)); },
+      unmute: function () { if (ready) yt.unMute(); p.autoMuted = false; },
+      status: function () {
+        var map = { '-1': 'loading', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'loading', 5: 'paused' };
+        var title = '';
+        var time = 0, duration = 0;
+        if (ready) {
+          var data = yt.getVideoData ? yt.getVideoData() : null;
+          title = (data && data.title) || '';
+          time = yt.getCurrentTime() || 0;
+          duration = yt.getDuration() || 0;
+        }
+        return { state: failed ? 'error' : (map[ytState] || 'loading'), title: title || 'YouTube', time: time, duration: duration };
+      },
+      destroy: function () {
+        if (yt) { try { yt.destroy(); } catch (e) {} }
+        yt = null;
+        ready = false;
+        wrap.innerHTML = '';
+        wrap.style.display = 'none';
+      }
+    };
+
+    loadYouTubeApi().then(function () {
+      if (token !== state.token) return;
+      yt = new window.YT.Player('yt-player', {
+        width: '100%',
+        height: '100%',
+        videoId: info.id,
+        playerVars: {
+          autoplay: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0,
+          iv_load_policy: 3, modestbranding: 1, start: info.start || 0, origin: location.origin
+        },
+        events: {
+          onReady: function () {
+            if (token !== state.token) return;
+            ready = true;
+            yt.setVolume(Math.round(state.volume * 100));
+            yt.unMute();
+            yt.playVideo();
+            // If Chrome blocked unmuted autoplay, the player stays unstarted: retry muted.
+            setTimeout(function () {
+              if (token !== state.token || !ready) return;
+              var s = yt.getPlayerState();
+              if (s === -1 || s === 5) {
+                p.autoMuted = true;
+                yt.mute();
+                yt.playVideo();
+                toast('Playing muted. Press OK on the TV remote to turn sound on.', 6000);
+              }
+            }, 2500);
+          },
+          onStateChange: function (e) {
+            ytState = e.data;
+            renderOverlay();
+            sendStatus();
+          },
+          onError: function (e) {
+            if (token !== state.token) return;
+            failed = true;
+            reportError(YT_ERRORS[e.data] || ('YouTube error ' + e.data + '.'));
+          }
+        }
+      });
+    }).catch(function () {
+      if (token !== state.token) return;
+      failed = true;
+      reportError('Could not load the YouTube player. Check the TV box internet connection.');
+    });
+
+    return p;
+  }
+
+  // ---------- Commands ----------
+
+  function cleanup() {
+    if (state.player) {
+      try { state.player.destroy(); } catch (e) {}
+      state.player = null;
+    }
+  }
+
+  function load(msg) {
+    var url = toAbsoluteUrl(msg.url);
+    if (!url) {
+      toast('Ignored: not a valid http(s) link');
+      return;
+    }
+    cleanup();
+    var token = ++state.token;
+    hideIdle();
+    var yt = parseYouTube(url);
+    if (yt) {
+      state.player = createYouTubePlayer(yt, token);
+    } else {
+      // Subtitles come either as a server URL (My videos) or as WebVTT text (played from the phone).
+      var subtitle = toAbsoluteUrl(msg.subtitle);
+      var subtitleBlob = null;
+      if (typeof msg.subtitleVtt === 'string' && msg.subtitleVtt) {
+        subtitle = subtitleBlob = URL.createObjectURL(new Blob([msg.subtitleVtt], { type: 'text/vtt' }));
+      }
+      state.player = createVideoPlayer(url, isHlsUrl(url), token, {
+        title: typeof msg.title === 'string' ? msg.title : '',
+        subtitle: subtitle,
+        subtitleBlob: subtitleBlob
+      });
+      state.player.fromPhone = url.indexOf('/transfer/') !== -1;
+    }
+    state.player.url = url;
+    bumpOverlay(5000);
+    sendStatus();
+  }
+
+  function stop() {
+    state.token++;
+    cleanup();
+    showIdle();
+    sendStatus();
+  }
+
+  function reportError(msg) {
+    cleanup();
+    showIdle(msg);
+    send({ type: 'status', state: 'error', error: msg, title: '', time: 0, duration: 0, volume: state.volume });
+  }
+
+  function openSite(url) {
+    if (typeof url !== 'string' || !isHttpUrl(url)) {
+      toast('Ignored: not a valid http(s) link');
+      return;
+    }
+    cleanup();
+    showIdle();
+    toast('Opening website. MyCast will lose control of the TV.', 3000);
+    send({ type: 'status', state: 'left', title: url, time: 0, duration: 0, volume: state.volume });
+    setTimeout(function () { location.href = url; }, 1500);
+  }
+
+  function handle(msg) {
+    var p = state.player;
+    switch (msg.type) {
+      case 'load': load(msg); break;
+      case 'play': if (p) { p.play(); bumpOverlay(); } break;
+      case 'pause': if (p) { p.pause(); bumpOverlay(); } break;
+      case 'seek': {
+        var by = Number(msg.by);
+        if (p && isFinite(by)) { p.seekBy(by); bumpOverlay(); toast((by > 0 ? '+' : '') + by + 's', 1000); }
+        break;
+      }
+      case 'volume': {
+        var v = Number(msg.value);
+        if (!isFinite(v)) break;
+        state.volume = Math.min(1, Math.max(0, v));
+        if (p) p.setVolume(state.volume);
+        toast('Volume ' + Math.round(state.volume * 100) + '%', 1000);
+        break;
+      }
+      case 'stop': stop(); break;
+      case 'open': openSite(msg.url); break;
+      case 'peers': state.phones = msg.phone || 0; break;
+    }
+    sendStatus();
+  }
+
+  // ---------- WebSocket ----------
+
+  function send(obj) {
+    if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify(obj));
+  }
+
+  function sendStatus() {
+    if (!state.phones) return;
+    if (!state.player) {
+      send({ type: 'status', state: 'idle', title: '', time: 0, duration: 0, volume: state.volume });
+      return;
+    }
+    var st = state.player.status();
+    if (st.state === 'error') return; // reportError already sent the details
+    send({
+      type: 'status', state: st.state, title: st.title, time: st.time,
+      duration: isFinite(st.duration) ? st.duration : -1, volume: state.volume,
+      url: state.player.url
+    });
+  }
+
+  function scheduleReconnect() {
+    if (state.reconnectTimer) return;
+    state.reconnectTimer = setTimeout(function () {
+      state.reconnectTimer = null;
+      connect();
+    }, 2000);
+  }
+
+  function connect() {
+    var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    var ws;
+    try {
+      ws = new WebSocket(proto + '//' + location.host + '/?role=tv');
+    } catch (e) {
+      setConn('Cannot connect. Retrying…', false);
+      scheduleReconnect();
+      return;
+    }
+    state.ws = ws;
+    setConn('Connecting…', false);
+    ws.onopen = function () { setConn('Connected. Waiting for a link from your phone.', true); };
+    ws.onmessage = function (e) {
+      var msg;
+      try { msg = JSON.parse(e.data); } catch (err) { return; }
+      if (msg && typeof msg.type === 'string') handle(msg);
+    };
+    ws.onclose = function () {
+      if (state.ws === ws) state.ws = null;
+      state.phones = 0;
+      setConn('Disconnected. Reconnecting…', false);
+      scheduleReconnect();
+    };
+    ws.onerror = function () {}; // onclose follows
+  }
+
+  // ---------- Remote control keys on the TV itself ----------
+
+  document.addEventListener('keydown', function (e) {
+    if (onGesture()) return; // first press only unlocks sound / full screen
+    var p = state.player;
+    if (!p) return;
+    var k = e.keyCode;
+    if (k === 13 || k === 32 || k === 179) {          // OK / Enter, Space, Media Play/Pause
+      if (p.status().state === 'playing') p.pause(); else p.play();
+    } else if (k === 37 || k === 227) { p.seekBy(-10); } // Left, Media Rewind
+    else if (k === 39 || k === 228) { p.seekBy(10); }    // Right, Media Fast Forward
+    else return;
+    e.preventDefault();
+    bumpOverlay();
+  });
+  document.addEventListener('click', onGesture);
+  document.addEventListener('touchend', onGesture);
+
+  // ---------- Start ----------
+
+  $('phone-url').textContent = 'Remote: ' + location.protocol + '//' + location.host + '/';
+  // If a video sent from the phone stalls, the rest has not arrived yet (phone locked?).
+  var stalledSince = 0;
+  var stallToastShown = false;
+  setInterval(function () {
+    renderOverlay();
+    if (!state.player) return;
+    sendStatus();
+    if (state.player.fromPhone && state.player.status().state === 'loading') {
+      if (!stalledSince) stalledSince = Date.now();
+      if (!stallToastShown && Date.now() - stalledSince > 6000) {
+        stallToastShown = true;
+        toast('Waiting for the rest of the video from your phone. Unlock the phone and open MyCast; it continues automatically.', 8000);
+      }
+    } else {
+      stalledSince = 0;
+      stallToastShown = false;
+    }
+  }, 1000);
+  connect();
+})();
+</script>
+</body>
+</html>

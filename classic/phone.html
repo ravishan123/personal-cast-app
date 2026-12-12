@@ -57,6 +57,7 @@
     border-radius: 14px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; cursor: pointer; }
   .share-btn:active { background: #c62828; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .pending { margin-top: 12px; padding: 12px; border-radius: 12px; background: #2a2414; color: #ffcc80; font-size: 14px; }
   #send { margin-top: 12px; padding: 12px; border-radius: 12px; background: #1b2a1b; }
   #send-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 8px; color: var(--text); }
   #upload { margin-top: 12px; }
@@ -118,6 +119,7 @@
   <label class="share-btn" for="send-file">▶ Send a video from this phone</label>
   <input id="send-file" type="file" multiple accept="video/*,.mp4,.m4v,.webm,.mkv,.mov,.srt,.vtt" hidden>
   <div class="hint">The TV starts playing in seconds. Once sending reaches 100%, you can lock your phone. Select a .srt file at the same time to add subtitles.</div>
+  <div id="pending" class="pending" hidden></div>
   <div id="send" hidden>
     <div class="now-meta"><span id="send-name"></span><span id="send-pct"></span></div>
     <div class="bar"><div id="send-fill"></div></div>
@@ -149,6 +151,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var ws = null;
+  var volumeSynced = false;
   var reconnectTimer = null;
   var tvCount = 0;
   var flashTimer = null;
@@ -289,19 +292,6 @@
         cast(url);
       });
       li.appendChild(b);
-      if (it.deletable) {
-        var del = document.createElement('button');
-        del.className = 'lib-del';
-        del.textContent = '✕';
-        del.setAttribute('aria-label', 'Delete ' + it.name);
-        del.addEventListener('click', function () {
-          if (!confirm('Delete "' + it.name + '" from the server?')) return;
-          fetch('/api/media?file=' + encodeURIComponent(it.url), { method: 'DELETE' })
-            .then(function (r) { flash(r.ok ? 'Deleted' : 'Could not delete'); loadLibrary(); })
-            .catch(function () { flash('Could not delete'); });
-        });
-        li.appendChild(del);
-      }
       list.appendChild(li);
     });
   }
@@ -409,6 +399,19 @@
         }
       });
       li.appendChild(b);
+      if (it.deletable) {
+        var del = document.createElement('button');
+        del.className = 'lib-del';
+        del.textContent = '✕';
+        del.setAttribute('aria-label', 'Delete ' + it.name);
+        del.addEventListener('click', function () {
+          if (!confirm('Delete "' + it.name + '" from the server?')) return;
+          fetch('/api/media?file=' + encodeURIComponent(it.url), { method: 'DELETE' })
+            .then(function (r) { flash(r.ok ? 'Deleted' : 'Could not delete'); loadLibrary(); })
+            .catch(function () { flash('Could not delete'); });
+        });
+        li.appendChild(del);
+      }
       list.appendChild(li);
     });
   }
@@ -511,6 +514,30 @@
     $('send').hidden = true;
   }
 
+  var lastStatus = null; // latest status from the TV
+
+  function tvIsPlayingTransfer(id) {
+    if (!lastStatus || !lastStatus.url || !tvCount) return false;
+    var m = /\/transfer\/([0-9a-f]+)\//.exec(lastStatus.url);
+    return !!m && m[1] === id && ['loading', 'playing', 'paused'].indexOf(lastStatus.state) !== -1;
+  }
+
+  // After a refresh the phone forgets the picked file, but the server remembers unfinished sends.
+  function loadPendingSends() {
+    fetch('/api/transfers', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+      .then(function (data) {
+        var el = $('pending');
+        var items = (data.items || []).filter(function (t) { return !sending || t.id !== sending.id; });
+        if (!items.length || sending) { el.hidden = true; return; }
+        el.textContent = items.map(function (t) {
+          return '"' + stripExt(t.name) + '" is ' + Math.floor((t.received / t.size) * 100) + '% sent';
+        }).join(', ') + '. Pick the same video with the button above to finish sending. The TV keeps playing.';
+        el.hidden = false;
+      })
+      .catch(function () {});
+  }
+
   function startSend(files) {
     var list = Array.prototype.slice.call(files);
     var video = list.filter(function (f) { return VIDEO_RE.test(f.name) || /^video\//.test(f.type); })[0];
@@ -524,6 +551,7 @@
     var s = { file: video, id: null, title: stripExt(name), stopped: false, fails: 0 };
     sending = s;
     $('send-name').textContent = s.title;
+    $('pending').hidden = true;
     showSendProgress({ size: video.size, received: 0, complete: false }, 'Starting…');
 
     var subtitle = sub
@@ -542,6 +570,12 @@
         subtitle.then(function (vtt) {
           if (sending !== s) return;
           if (vtt && vtt.length > 1500000) { flash('Subtitle file is too big, playing without it'); vtt = null; }
+          // Picked again after a refresh: if the TV is already playing this video, just keep
+          // sending; reloading it would restart the movie from the beginning.
+          if (tvIsPlayingTransfer(info.id)) {
+            flash('Continuing to send. The TV keeps playing.');
+            return;
+          }
           send({ type: 'load', url: info.url, title: s.title, subtitleVtt: vtt || undefined });
           flash(info.complete ? 'Already on the server. Playing.' : 'Playing on TV while sending…');
           // Keep a copy of the subtitle next to the video, so it shows in My videos later.
@@ -596,16 +630,27 @@
     catch (e) { scheduleReconnect(); return; }
     ws = sock;
     setStatus();
-    sock.onopen = setStatus;
+    sock.onopen = function () {
+      volumeSynced = false; // take the TV's real volume from its next status
+      setStatus();
+      loadPendingSends();
+    };
     sock.onmessage = function (e) {
       var msg;
       try { msg = JSON.parse(e.data); } catch (err) { return; }
       if (!msg) return;
       if (msg.type === 'peers') {
         tvCount = msg.tv || 0;
+        if (!tvCount) lastStatus = null;
         if (!tvCount) showNowPlaying({ state: 'idle' });
         setStatus();
       } else if (msg.type === 'status') {
+        lastStatus = msg;
+        if (!volumeSynced && typeof msg.volume === 'number' && isFinite(msg.volume)) {
+          volumeSynced = true;
+          $('volume').value = String(Math.round(msg.volume * 100));
+          $('vol-val').textContent = $('volume').value;
+        }
         showNowPlaying(msg);
       }
     };

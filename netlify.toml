@@ -1,0 +1,29 @@
+# Netlify: publish the static app. No build step.
+# Pairing uses Firebase Realtime Database: put your Firebase config in public/config.js.
+[build]
+  publish = "public"
+  command = ""
+
+# "/tv" serves tv.html (Netlify does this automatically too, this makes it explicit).
+[[redirects]]
+  from = "/tv"
+  to = "/tv.html"
+  status = 200
+
+# Old address of the phone remote (keeps saved bookmarks / home-screen icons working).
+[[redirects]]
+  from = "/phone.html"
+  to = "/"
+  status = 301
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

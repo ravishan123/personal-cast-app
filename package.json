@@ -2,16 +2,32 @@
   "name": "mycast",
   "version": "1.0.0",
   "private": true,
-  "description": "Send video links from your phone to a TV browser on the same Wi-Fi.",
+  "description": "Cast videos from your phone to any TV browser. Videos go straight over your Wi-Fi with WebRTC; no app, no account, no upload to the cloud.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js"
+    "test": "node test/server.test.js",
+    "test:e2e": "node test/e2e.test.js"
   },
   "engines": {
     "node": ">=14"
   },
   "dependencies": {
     "ws": "^8.18.0"
-  }
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
+  },
+  "keywords": [
+    "cast",
+    "chromecast-alternative",
+    "webrtc",
+    "tv",
+    "android-tv",
+    "pwa",
+    "video",
+    "local-network",
+    "service-worker"
+  ],
+  "license": "MIT"
 }

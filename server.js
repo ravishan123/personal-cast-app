@@ -25,9 +25,18 @@ const MEDIA_DIRS = (process.env.MEDIA_DIR || path.join(__dirname, 'media'))
   .map((d) => path.resolve(d.replace(/^~(?=$|[\\/])/, os.homedir())));
 
 const ROUTES = {
-  '/': 'phone.html',
+  '/': 'index.html',
+  '/phone.html': 'index.html', // old address of the remote (saved bookmarks / home-screen icons)
   '/tv': 'tv.html',
-  '/tv/': 'tv.html',
+};
+
+// The original version (videos go through this server, see docs/classic.md) lives on
+// under /classic. It is kept outside public/ so static hosts do not publish it.
+const CLASSIC_DIR = path.join(__dirname, 'classic');
+const CLASSIC_ROUTES = {
+  '/classic': 'phone.html',
+  '/classic/': 'phone.html',
+  '/classic/tv': 'tv.html',
 };
 
 const MIME = {
@@ -583,9 +592,22 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/media') {
     return listMedia(req, res).catch(() => sendError(res, 500, 'Could not list media'));
   }
+  // The TV page asks for this when it is opened as http://localhost:3000/tv, because a
+  // phone cannot open "localhost": the QR code must carry this computer's Wi-Fi address.
+  if (pathname === '/api/info') {
+    return sendJson(res, 200, { lan: lanAddresses().map((ip) => 'http://' + ip + ':' + PORT + '/') });
+  }
+  if (pathname === '/api/transfers') {
+    const items = [];
+    transfers.forEach((t) => {
+      if (!t.complete) items.push({ id: t.id, name: t.name, size: t.size, received: receivedBytes(t) });
+    });
+    return sendJson(res, 200, { items });
+  }
   if (pathname.startsWith('/media/')) return serveMedia(req, res, pathname.slice(7));
   if (pathname.startsWith('/subs/')) return serveSubs(req, res, pathname.slice(6));
   if (pathname.startsWith('/transfer/')) return serveTransfer(req, res, pathname.slice(10));
+  if (CLASSIC_ROUTES[pathname]) return sendFile(req, res, path.join(CLASSIC_DIR, CLASSIC_ROUTES[pathname]));
   serveStatic(req, res, pathname);
 });
 

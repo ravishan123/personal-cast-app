@@ -3,82 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>MyCast TV</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden;
-    font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif; cursor: none; }
+  :root {
+    --label: #fff; --label2: rgba(235,235,245,.62); --label3: rgba(235,235,245,.32);
+    --accent: #0a84ff; --red: #ff453a; --green: #30d158; --orange: #ff9f0a;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Noto Sans Sinhala", "Helvetica Neue", Arial, sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--label); overflow: hidden;
+    font-family: var(--font); -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+  body.hide-cursor, body.hide-cursor * { cursor: none !important; }
+  [hidden] { display: none !important; }
+  svg { display: block; }
   .full { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
   #video { display: none; background: #000; object-fit: contain; }
-  video::cue { font-size: 4.2vh; line-height: 1.35; color: #fff; background: rgba(0,0,0,0.6);
-    font-family: "Noto Sans Sinhala", "Iskoola Pota", Roboto, sans-serif; }
+  video::cue { font-size: 4.2vh; line-height: 1.35; color: #fff; background: rgba(0,0,0,.62);
+    font-family: "Noto Sans Sinhala", "Iskoola Pota", var(--font); }
   #yt { display: none; background: #000; }
   #yt iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
 
-  #idle { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  #idle h1 { font-size: 6vw; margin: 0 0 0.4em; font-weight: 600; letter-spacing: 0.02em; }
-  #idle h1 span { color: #e53935; }
-  #conn { font-size: 2.2vw; color: #bbb; }
-  .dot { display: inline-block; width: 1.1vw; height: 1.1vw; border-radius: 50%; background: #e53935;
-    margin-right: 0.8vw; vertical-align: middle; }
-  #conn.ok .dot { background: #43a047; }
-  #idle-error { font-size: 2vw; color: #ff8a80; margin-top: 2vw; max-width: 80vw; min-height: 1em; }
-  #hint { font-size: 1.8vw; color: #888; margin-top: 3vw; }
-  #phone-url { font-size: 1.6vw; color: #666; margin-top: 1vw; }
+  /* Idle / pairing screen */
+  #idle { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(1200px 700px at 20% 10%, rgba(10,132,255,.22), transparent 60%),
+                radial-gradient(900px 600px at 90% 100%, rgba(94,92,230,.20), transparent 60%), #000; }
+  .pair { display: flex; align-items: center; max-width: 86vw; }
+  .pair-text { max-width: 44vw; margin-right: 6vw; }
+  .brand { display: flex; align-items: center; font-size: 2vw; font-weight: 600; color: var(--label2); margin-bottom: 2.2vw; }
+  .brand svg { width: 2.8vw; height: 2.8vw; margin-right: 1vw; }
+  .pair h1 { font-size: 4.6vw; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; margin: 0 0 1.2vw; }
+  .lead { font-size: 1.9vw; color: var(--label2); margin: 0 0 3vw; line-height: 1.35; }
+  .code-label { font-size: 1.35vw; color: var(--label2); margin-bottom: .4vw; }
+  .code-label b { color: var(--label); font-weight: 600; }
+  #code { font-size: 6.4vw; font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .qr-card { background: #fff; border-radius: 2.2vw; padding: 2vw; box-shadow: 0 2vw 6vw rgba(0,0,0,.5); }
+  #qr { width: 22vw; height: 22vw; }
+  #qr svg { width: 100%; height: 100%; }
+  .qr-caption { text-align: center; color: #1c1c1e; font-size: 1.25vw; font-weight: 600; margin-top: 1vw; }
+  .chip { display: inline-flex; align-items: center; margin-top: 2.6vw; padding: .7vw 1.3vw; border-radius: 999px;
+    background: rgba(118,118,128,.24); font-size: 1.35vw; color: var(--label2); }
+  .dot { width: .8vw; height: .8vw; border-radius: 50%; background: var(--red); margin-right: .8vw; }
+  .chip.ok .dot { background: var(--green); }
+  #idle-error { font-size: 1.5vw; color: #ff8a80; margin-top: 1.4vw; min-height: 1em; max-width: 44vw; }
+  .idle-foot { position: fixed; left: 0; right: 0; bottom: 3vw; text-align: center; font-size: 1.2vw; color: var(--label3); }
+  .idle-foot span + span::before { content: "·"; margin: 0 1vw; }
+  .idle-foot #hint[hidden] + span::before { content: none; }
 
-  #overlay { position: fixed; left: 0; right: 0; bottom: 0; padding: 6vw 4vw 3vw;
-    background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.85)); opacity: 0; transition: opacity 0.3s; }
-  #overlay.show { opacity: 1; }
-  #ov-title { font-size: 2.4vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 1.2vw; }
-  .bar { height: 0.6vw; background: rgba(255,255,255,0.25); border-radius: 0.3vw; overflow: hidden; }
-  #ov-fill { height: 100%; width: 0; background: #e53935; }
-  .row { display: flex; justify-content: space-between; font-size: 1.8vw; margin-top: 0.8vw; color: #ccc; }
+  /* Player controls (YouTube-style: appear on mouse move / key press, hide while playing) */
+  #chrome { pointer-events: none; opacity: 0; transition: opacity .25s ease; }
+  #chrome.show { opacity: 1; }
+  #chrome.show .bar-top, #chrome.show .bar-bottom { pointer-events: auto; }
+  .bar-top { position: absolute; left: 0; right: 0; top: 0; padding: 2.6vw 3vw 6vw;
+    background: linear-gradient(rgba(0,0,0,.7), rgba(0,0,0,0)); }
+  #ov-title { font-size: 2vw; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+  .bar-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 7vw 3vw 1.8vw;
+    background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.78)); }
+  .seek { position: relative; height: 2.2vw; display: flex; align-items: center; cursor: pointer; }
+  .seek-track { position: relative; width: 100%; height: .45vw; border-radius: .3vw; background: rgba(255,255,255,.22); transition: height .12s; }
+  .seek:hover .seek-track, .seek.drag .seek-track { height: .7vw; }
+  .seek-track > div { position: absolute; top: 0; left: 0; height: 100%; width: 0; border-radius: inherit; }
+  #ov-recv { background: rgba(255,255,255,.18); }
+  #ov-buf { background: rgba(255,255,255,.38); }
+  #ov-fill { background: var(--red); }
+  #seek-thumb { position: absolute; top: 50%; left: 0; width: 1.3vw; height: 1.3vw; margin: -.65vw 0 0 -.65vw; border-radius: 50%;
+    background: var(--red); transform: scale(0); transition: transform .12s; }
+  .seek:hover #seek-thumb, .seek.drag #seek-thumb { transform: scale(1); }
+  #seek-tip { position: absolute; bottom: 2.6vw; transform: translateX(-50%); padding: .3vw .7vw; border-radius: .5vw;
+    background: rgba(28,28,30,.9); font-size: 1.2vw; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .12s; white-space: nowrap; }
+  .seek:hover #seek-tip, .seek.drag #seek-tip { opacity: 1; }
+  .seek.disabled { pointer-events: none; }
+  .ctrl-row { display: flex; align-items: center; justify-content: space-between; margin-top: .6vw; }
+  .ctrl-row > div { display: flex; align-items: center; }
+  .cbtn { background: none; border: 0; color: #fff; width: 3.6vw; height: 3.6vw; border-radius: 50%; padding: 0; margin-right: .5vw;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s, transform .12s; }
+  .cbtn:hover { background: rgba(255,255,255,.14); }
+  .cbtn:active { transform: scale(.9); }
+  .cbtn svg { width: 2.2vw; height: 2.2vw; }
+  .cbtn.on { color: var(--accent); }
+  #c-vol { -webkit-appearance: none; appearance: none; width: 8vw; height: 2vw; margin: 0 1.2vw 0 .2vw; background: none; cursor: pointer; }
+  #c-vol::-webkit-slider-runnable-track { height: .35vw; border-radius: .2vw; background: rgba(255,255,255,.35); }
+  #c-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 1.2vw; height: 1.2vw; margin-top: -.42vw; border-radius: 50%; background: #fff; }
+  .time { font-size: 1.45vw; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.9); }
+  #ov-state { font-size: 1.3vw; color: var(--label2); margin-right: 1.2vw; }
+  #center-icon { position: fixed; top: 50%; left: 50%; width: 7vw; height: 7vw; margin: -3.5vw 0 0 -3.5vw; border-radius: 50%;
+    background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; }
+  #center-icon svg { width: 3.4vw; height: 3.4vw; color: #fff; }
+  #center-icon.pop { animation: pop .6s ease-out; }
+  @keyframes pop { 0% { opacity: 1; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.35); } }
+  #spinner { position: fixed; top: 50%; left: 50%; width: 4.4vw; height: 4.4vw; margin: -2.2vw 0 0 -2.2vw; border-radius: 50%;
+    border: .4vw solid rgba(255,255,255,.2); border-top-color: #fff; animation: spin .9s linear infinite; pointer-events: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
-  #toast { position: fixed; top: 4vw; left: 50%; transform: translateX(-50%); background: rgba(33,33,33,0.95);
-    padding: 1vw 2vw; border-radius: 1vw; font-size: 2vw; opacity: 0; transition: opacity 0.3s;
-    max-width: 80vw; text-align: center; }
-  #toast.show { opacity: 1; }
+  #toast { position: fixed; top: 3vw; left: 50%; transform: translate(-50%, -1vw); max-width: 70vw; padding: 1vw 1.8vw; border-radius: 1.2vw;
+    font-size: 1.6vw; text-align: center; opacity: 0; transition: opacity .3s, transform .3s;
+    background: rgba(44,44,46,.9); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 1vw 3vw rgba(0,0,0,.4); }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
 <video id="video" class="full" playsinline preload="auto"></video>
 <div id="yt" class="full"></div>
+<div id="surface" class="full"></div>
 
 <div id="idle" class="full">
-  <h1>My<span>Cast</span> ready</h1>
-  <div id="conn"><span class="dot"></span><span id="conn-text">Connecting…</span></div>
-  <div id="idle-error"></div>
-  <div id="hint">Press OK on the remote (or click) once to allow sound and full screen.</div>
-  <div id="phone-url"></div>
+  <div class="pair">
+    <div class="pair-text">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a84ff"/><rect x="7" y="9" width="18" height="12" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 25h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M13.5 13v4l3.5-2z" fill="#fff"/></svg>
+        MyCast
+      </div>
+      <h1>Ready to cast</h1>
+      <p class="lead">Scan the code with your phone's camera to connect. Videos go straight over your Wi-Fi.</p>
+      <div class="code-label">Or open <b id="phone-host"></b> and enter</div>
+      <div id="code">––– –––</div>
+      <div id="conn" class="chip"><span class="dot"></span><span id="conn-text">Starting…</span></div>
+      <div id="idle-error"></div>
+    </div>
+    <div class="qr-card">
+      <div id="qr" role="img" aria-label="QR code to connect your phone"></div>
+      <div class="qr-caption">Scan to connect</div>
+    </div>
+  </div>
+  <div class="idle-foot"><span id="hint">Press OK on the remote once to allow sound and full screen</span><span id="storage-line"></span></div>
 </div>
 
-<div id="overlay">
-  <div id="ov-title"></div>
-  <div class="bar"><div id="ov-fill"></div></div>
-  <div class="row"><span id="ov-state"></span><span id="ov-time"></span></div>
+<div id="spinner" hidden></div>
+<div id="center-icon"></div>
+
+<div id="chrome" class="full">
+  <div class="bar-top"><div id="ov-title"></div></div>
+  <div class="bar-bottom">
+    <div id="seek" class="seek">
+      <div class="seek-track"><div id="ov-recv"></div><div id="ov-buf"></div><div id="ov-fill"></div><span id="seek-thumb"></span></div>
+      <div id="seek-tip">0:00</div>
+    </div>
+    <div class="ctrl-row">
+      <div>
+        <button id="c-play" class="cbtn" type="button" aria-label="Play"></button>
+        <button id="c-back" class="cbtn" type="button" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/><text x="12" y="15.3" font-size="7" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg></button>
+        <button id="c-fwd" class="cbtn" type="button" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/><text x="12" y="15.3" font-size="7" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg></button>
+        <button id="c-mute" class="cbtn" type="button" aria-label="Mute"></button>
+        <input id="c-vol" type="range" min="0" max="100" step="1" value="100" aria-label="Volume">
+        <span id="ov-time" class="time"></span>
+      </div>
+      <div>
+        <span id="ov-state"></span>
+        <button id="c-cc" class="cbtn" type="button" aria-label="Subtitles" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6" stroke-linecap="round"/></svg></button>
+        <button id="c-fs" class="cbtn" type="button" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="toast"></div>
 
+<script src="config.js"></script>
+<script src="js/signal.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script>
 (function () {
   'use strict';
 
   var HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
   var YT_SRC = 'https://www.youtube.com/iframe_api';
+  var CHUNK = window.MyCast.CHUNK;
 
   var $ = function (id) { return document.getElementById(id); };
   var video = $('video');
+  // Troubleshooting: run localStorage.mycastDebug = '1' in the console, then reload.
+  var DEBUG = localStorage.getItem('mycastDebug') === '1';
+  function dbg() { if (DEBUG) console.log.apply(console, ['[mycast]'].concat(Array.prototype.slice.call(arguments))); }
+
+  var ICON = {
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></svg>',
+    vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12l-8.5-6zM21 6v12l-8.5-6z"/></svg>',
+    fwd: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg>'
+  };
 
   var state = {
-    ws: null,
-    reconnectTimer: null,
     player: null,
     token: 0,          // increments on every load, so stale async work can bail out
     volume: 1,
     gesture: false,    // has the user pressed a key/clicked on this page yet?
-    phones: 0,
-    overlayUntil: 0,
-    toastTimer: null
+    toastTimer: null,
+    signalOnline: false
   };
 
   // ---------- Helpers ----------
@@ -121,7 +232,7 @@
     try {
       var u = new URL(url);
       var last = u.pathname.split('/').filter(Boolean).pop();
-      return last ? decodeURIComponent(last) : u.hostname;
+      return last ? decodeURIComponent(last).replace(/\.(mp4|m4v|webm|mkv|mov|m3u8)$/i, '') : u.hostname;
     } catch (e) { return url; }
   }
 
@@ -174,7 +285,8 @@
   function showIdle(errorText) {
     $('idle').style.display = 'flex';
     $('idle-error').textContent = errorText || '';
-    $('overlay').className = '';
+    $('chrome').className = 'full';
+    $('spinner').hidden = true;
   }
 
   function hideIdle() {
@@ -184,29 +296,200 @@
 
   function setConn(text, ok) {
     $('conn-text').textContent = text;
-    $('conn').className = ok ? 'ok' : '';
+    $('conn').className = ok ? 'chip ok' : 'chip';
   }
 
-  function bumpOverlay(ms) {
-    state.overlayUntil = Date.now() + (ms || 4000);
-    renderOverlay();
+  // ---------- Player controls (YouTube-style) ----------
+  // Shown when the mouse moves, a key is pressed or the phone sends a command;
+  // hidden again after 3 s while playing. The cursor hides with them.
+
+  var chromeTimer = null;
+  var cursorTimer = null;
+  var seekDrag = null;   // fraction while dragging the seek bar
+  var overControls = false;
+
+  function showChrome(ms) {
+    showCursor();
+    if (!state.player) return;
+    $('chrome').className = 'full show';
+    clearTimeout(chromeTimer);
+    chromeTimer = setTimeout(hideChromeIfIdle, ms || 3000);
+    renderChrome();
   }
 
-  var STATE_LABEL = { loading: 'Loading…', playing: '▶ Playing', paused: '❚❚ Paused', ended: 'Ended' };
-
-  function renderOverlay() {
+  function hideChromeIfIdle() {
     var p = state.player;
-    var ov = $('overlay');
-    if (!p) { ov.className = ''; return; }
+    var st = p ? p.status().state : 'idle';
+    if (p && (st === 'paused' || st === 'ended' || seekDrag !== null || overControls)) {
+      chromeTimer = setTimeout(hideChromeIfIdle, 1000);
+      return;
+    }
+    $('chrome').className = 'full';
+  }
+
+  function showCursor() {
+    document.body.classList.remove('hide-cursor');
+    clearTimeout(cursorTimer);
+    cursorTimer = setTimeout(function () {
+      if (!overControls && seekDrag === null) document.body.classList.add('hide-cursor');
+    }, 3000);
+  }
+
+  // Older code paths call these names.
+  function bumpOverlay(ms) { showChrome(ms); }
+  function renderOverlay() { renderChrome(); }
+
+  var STATE_LABEL = { loading: 'Loading…', ended: 'Ended' };
+
+  function setIcon(el, html, label) {
+    if (el.getAttribute('data-icon') === label) return;
+    el.setAttribute('data-icon', label);
+    el.setAttribute('aria-label', label);
+    el.innerHTML = html;
+  }
+
+  function renderChrome() {
+    var p = state.player;
+    if (!p) { $('chrome').className = 'full'; $('spinner').hidden = true; return; }
     var st = p.status();
-    var live = !isFinite(st.duration) || st.duration <= 0;
+    var d = st.duration;
+    var live = !isFinite(d) || d <= 0;
+    var t = seekDrag !== null && !live ? seekDrag * d : st.time;
     $('ov-title').textContent = st.title || '';
+    $('ov-time').textContent = live ? fmt(t) + (d === Infinity ? '  ·  LIVE' : '') : fmt(t) + ' / ' + fmt(d);
     $('ov-state').textContent = STATE_LABEL[st.state] || '';
-    $('ov-time').textContent = live ? fmt(st.time) + (st.duration === Infinity ? '  •  LIVE' : '')
-                                    : fmt(st.time) + ' / ' + fmt(st.duration);
-    $('ov-fill').style.width = live ? '0%' : Math.min(100, (st.time / st.duration) * 100) + '%';
-    var visible = Date.now() < state.overlayUntil || st.state === 'paused' || st.state === 'ended' || st.state === 'loading';
-    ov.className = visible ? 'show' : '';
+    $('seek').className = 'seek' + (live ? ' disabled' : '') + (seekDrag !== null ? ' drag' : '');
+    var pct = live ? 0 : Math.min(100, (t / d) * 100);
+    $('ov-fill').style.width = pct + '%';
+    $('seek-thumb').style.left = pct + '%';
+    var buf = p.bufferedEnd ? p.bufferedEnd() : 0;
+    $('ov-buf').style.width = live ? '0%' : Math.min(100, (buf / d) * 100) + '%';
+    var f = p.fileId && files.get(p.fileId);
+    $('ov-recv').style.width = f ? Math.floor((f.received / f.chunks) * 100) + '%' : '0%';
+    var playing = st.state === 'playing' || st.state === 'loading';
+    setIcon($('c-play'), playing ? ICON.pause : ICON.play, playing ? 'Pause' : 'Play');
+    var muted = p.isMuted ? p.isMuted() : false;
+    setIcon($('c-mute'), muted || state.volume === 0 ? ICON.mute : ICON.vol, muted ? 'Unmute' : 'Mute');
+    if (document.activeElement !== $('c-vol')) $('c-vol').value = String(Math.round(state.volume * 100));
+    var hasSubs = p.hasSubs && p.hasSubs();
+    $('c-cc').hidden = !hasSubs;
+    $('c-cc').className = 'cbtn' + (hasSubs && p.subsOn() ? ' on' : '');
+    $('spinner').hidden = st.state !== 'loading';
+    if (st.state === 'paused' || st.state === 'ended') {
+      $('chrome').className = 'full show';
+    }
+  }
+
+  function flashCenter(html) {
+    var c = $('center-icon');
+    c.innerHTML = html;
+    c.className = '';
+    void c.offsetWidth; // restart the animation
+    c.className = 'pop';
+  }
+
+  function togglePlay() {
+    var p = state.player;
+    if (!p) return;
+    var st = p.status().state;
+    if (st === 'playing' || st === 'loading') { p.pause(); flashCenter(ICON.pause); }
+    else { p.play(); flashCenter(ICON.play); }
+    showChrome();
+    setTimeout(sendStatus, 100);
+  }
+
+  function seekBy(by) {
+    var p = state.player;
+    if (!p) return;
+    p.seekBy(by);
+    flashCenter(by < 0 ? ICON.back : ICON.fwd);
+    showChrome();
+  }
+
+  function setVolume(v) {
+    state.volume = Math.min(1, Math.max(0, v));
+    if (state.player) {
+      state.player.setVolume(state.volume);
+      if (state.volume > 0 && state.player.isMuted && state.player.isMuted()) state.player.setMuted(false);
+    }
+    renderChrome();
+    sendStatus();
+  }
+
+  function seekFraction(e) {
+    var r = $('seek').getBoundingClientRect();
+    return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  }
+
+  function updateSeekTip(frac) {
+    var p = state.player;
+    var d = p ? p.status().duration : 0;
+    if (!isFinite(d) || d <= 0) return;
+    $('seek-tip').textContent = fmt(frac * d);
+    $('seek-tip').style.left = (frac * 100) + '%';
+  }
+
+  function wireControls() {
+    var buttons = document.querySelectorAll('.cbtn');
+    for (var i = 0; i < buttons.length; i++) {
+      // Keep focus off the buttons, so the remote's OK key always means play/pause.
+      buttons[i].addEventListener('mousedown', function (e) { e.preventDefault(); });
+    }
+    $('c-play').addEventListener('click', togglePlay);
+    $('c-back').addEventListener('click', function () { seekBy(-10); });
+    $('c-fwd').addEventListener('click', function () { seekBy(10); });
+    $('c-mute').addEventListener('click', function () {
+      var p = state.player;
+      if (!p || !p.setMuted) return;
+      p.setMuted(!p.isMuted());
+      renderChrome();
+    });
+    $('c-vol').addEventListener('input', function () { setVolume(Number(this.value) / 100); });
+    $('c-cc').addEventListener('click', function () {
+      var p = state.player;
+      if (p && p.toggleSubs) { p.toggleSubs(); renderChrome(); }
+    });
+    $('c-fs').addEventListener('click', toggleFullscreen);
+
+    var seek = $('seek');
+    seek.addEventListener('mousemove', function (e) { updateSeekTip(seekFraction(e)); });
+    seek.addEventListener('mousedown', function (e) {
+      if (!state.player) return;
+      e.preventDefault();
+      seekDrag = seekFraction(e);
+      updateSeekTip(seekDrag);
+      renderChrome();
+    });
+    document.addEventListener('mousemove', function (e) {
+      if (seekDrag !== null) { seekDrag = seekFraction(e); updateSeekTip(seekDrag); renderChrome(); }
+    });
+    document.addEventListener('mouseup', function () {
+      if (seekDrag === null) return;
+      var p = state.player;
+      var d = p ? p.status().duration : 0;
+      if (p && isFinite(d) && d > 0) p.seekTo(seekDrag * d);
+      seekDrag = null;
+      showChrome();
+    });
+
+    var bars = document.querySelectorAll('.bar-top, .bar-bottom');
+    for (var j = 0; j < bars.length; j++) {
+      bars[j].addEventListener('mouseenter', function () { overControls = true; });
+      bars[j].addEventListener('mouseleave', function () { overControls = false; });
+    }
+
+    // Click on the picture = play/pause, double-click = full screen (like YouTube).
+    var clickTimer = null;
+    $('surface').addEventListener('click', function () {
+      if (onGesture()) return;
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(togglePlay, 220);
+    });
+    $('surface').addEventListener('dblclick', function () {
+      clearTimeout(clickTimer);
+      toggleFullscreen();
+    });
+    document.addEventListener('mousemove', function () { showChrome(); });
   }
 
   // ---------- Autoplay / gesture handling ----------
@@ -224,10 +507,19 @@
     } catch (e) {}
   }
 
+  function toggleFullscreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { var r = exit.call(document); if (r && r.catch) r.catch(function () {}); } catch (e) {} }
+    } else {
+      goFullscreen();
+    }
+  }
+
   function onGesture() {
     var first = !state.gesture;
     state.gesture = true;
-    $('hint').style.display = 'none';
+    $('hint').hidden = true;
     goFullscreen();
     if (state.player && state.player.autoMuted) {
       state.player.unmute();
@@ -263,8 +555,25 @@
         if (isFinite(d)) t = Math.min(t, d - 0.5);
         video.currentTime = Math.max(0, t);
       },
+      seekTo: function (t) {
+        var d = video.duration;
+        video.currentTime = Math.max(0, isFinite(d) ? Math.min(t, d - 0.5) : t);
+      },
       setVolume: function (v) { video.volume = v; },
       unmute: function () { video.muted = false; p.autoMuted = false; },
+      isMuted: function () { return video.muted; },
+      setMuted: function (m) { video.muted = m; if (!m) p.autoMuted = false; },
+      bufferedEnd: function () {
+        var b = video.buffered;
+        for (var i = 0; i < b.length; i++) if (b.start(i) <= video.currentTime + 0.5 && b.end(i) >= video.currentTime) return b.end(i);
+        return 0;
+      },
+      hasSubs: function () { return video.textTracks.length > 0; },
+      subsOn: function () { return video.textTracks.length > 0 && video.textTracks[0].mode === 'showing'; },
+      toggleSubs: function () {
+        var tt = video.textTracks[0];
+        if (tt) tt.mode = tt.mode === 'showing' ? 'hidden' : 'showing';
+      },
       status: function () {
         var st = failed ? 'error'
           : video.ended ? 'ended'
@@ -274,6 +583,7 @@
       },
       destroy: function () {
         video.onerror = video.onplaying = video.onpause = video.onended = video.onwaiting = null;
+        video.ontimeupdate = video.onloadedmetadata = null;
         if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
         video.pause();
         while (video.firstChild) video.removeChild(video.firstChild); // old subtitle tracks
@@ -320,7 +630,27 @@
       video.appendChild(track);
       if (track.track) track.track.mode = 'showing';
     }
+    var retries = 0;
+    var lastRetry = 0;
+    var lastTime = 0;
+    video.ontimeupdate = function () { if (video.currentTime > 0) lastTime = video.currentTime; };
     video.onerror = function () {
+      // Videos from TV storage: if the service worker was restarted, reload from the same spot.
+      if (opts.retryable && token === state.token) {
+        if (Date.now() - lastRetry > 300000) retries = 0;
+        if (retries < 5) {
+          retries++;
+          lastRetry = Date.now();
+          var resumeAt = lastTime;
+          setTimeout(function () {
+            if (token !== state.token) return;
+            video.onloadedmetadata = function () { video.onloadedmetadata = null; if (resumeAt) video.currentTime = resumeAt; };
+            video.src = url;
+            tryPlay();
+          }, 1500);
+          return;
+        }
+      }
       var codes = { 1: 'aborted', 2: 'network error', 3: 'decode error', 4: 'format not supported or URL unreachable' };
       fail('Cannot play this video (' + (codes[video.error && video.error.code] || 'unknown error') + ').');
     };
@@ -418,8 +748,12 @@
         if (d > 0) t = Math.min(t, d - 1);
         yt.seekTo(Math.max(0, t), true);
       },
+      seekTo: function (t) { if (ready) yt.seekTo(Math.max(0, t), true); },
       setVolume: function (v) { if (ready) yt.setVolume(Math.round(v * 100)); },
       unmute: function () { if (ready) yt.unMute(); p.autoMuted = false; },
+      isMuted: function () { return ready ? yt.isMuted() : false; },
+      setMuted: function (m) { if (!ready) return; if (m) yt.mute(); else { yt.unMute(); p.autoMuted = false; } },
+      bufferedEnd: function () { return ready && yt.getVideoLoadedFraction ? yt.getVideoLoadedFraction() * (yt.getDuration() || 0) : 0; },
       status: function () {
         var map = { '-1': 'loading', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'loading', 5: 'paused' };
         var title = '';
@@ -491,6 +825,27 @@
     return p;
   }
 
+
+  // ---------- Keyboard and TV remote ----------
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    var first = onGesture(); // first press only unlocks sound / full screen
+    showChrome();
+    if (first || !state.player) return;
+    var k = e.keyCode;
+    var key = (e.key || '').toLowerCase();
+    if (k === 13 || k === 32 || k === 179 || key === 'k') togglePlay();          // OK / Enter, Space, Media Play/Pause
+    else if (k === 37 || k === 227 || key === 'j') seekBy(-10);                 // Left, Media Rewind
+    else if (k === 39 || k === 228 || key === 'l') seekBy(10);                  // Right, Media Fast Forward
+    else if (k === 38 || k === 40) { /* up/down just reveal the controls */ }
+    else if (key === 'f') toggleFullscreen();
+    else if (key === 'm' && state.player.setMuted) { state.player.setMuted(!state.player.isMuted()); renderChrome(); }
+    else if (key === 'c' && state.player.toggleSubs) { state.player.toggleSubs(); renderChrome(); }
+    else return;
+    e.preventDefault();
+  });
+
   // ---------- Commands ----------
 
   function cleanup() {
@@ -513,7 +868,7 @@
     if (yt) {
       state.player = createYouTubePlayer(yt, token);
     } else {
-      // Subtitles come either as a server URL (My videos) or as WebVTT text (played from the phone).
+      // Subtitles come as a URL, or as WebVTT text sent from the phone.
       var subtitle = toAbsoluteUrl(msg.subtitle);
       var subtitleBlob = null;
       if (typeof msg.subtitleVtt === 'string' && msg.subtitleVtt) {
@@ -522,10 +877,12 @@
       state.player = createVideoPlayer(url, isHlsUrl(url), token, {
         title: typeof msg.title === 'string' ? msg.title : '',
         subtitle: subtitle,
-        subtitleBlob: subtitleBlob
+        subtitleBlob: subtitleBlob,
+        retryable: !!msg.fileId
       });
-      state.player.fromPhone = url.indexOf('/transfer/') !== -1;
     }
+    state.player.url = url;
+    state.player.fileId = msg.fileId || null;
     bumpOverlay(5000);
     sendStatus();
   }
@@ -540,7 +897,7 @@
   function reportError(msg) {
     cleanup();
     showIdle(msg);
-    send({ type: 'status', state: 'error', error: msg, title: '', time: 0, duration: 0, volume: state.volume });
+    broadcast({ type: 'status', state: 'error', error: msg, title: '', time: 0, duration: 0, volume: state.volume });
   }
 
   function openSite(url) {
@@ -551,23 +908,533 @@
     cleanup();
     showIdle();
     toast('Opening website. MyCast will lose control of the TV.', 3000);
-    send({ type: 'status', state: 'left', title: url, time: 0, duration: 0, volume: state.volume });
+    broadcast({ type: 'status', state: 'left', title: url, time: 0, duration: 0, volume: state.volume });
     setTimeout(function () { location.href = url; }, 1500);
   }
 
-  function handle(msg) {
+  function currentStatus() {
+    if (!state.player) return { type: 'status', state: 'idle', title: '', time: 0, duration: 0, volume: state.volume };
+    var st = state.player.status();
+    return {
+      type: 'status', state: st.state, title: st.title, time: st.time,
+      duration: isFinite(st.duration) ? st.duration : -1, volume: state.volume,
+      url: state.player.url, fileId: state.player.fileId
+    };
+  }
+
+  function sendStatus() {
+    var st = currentStatus();
+    if (st.state !== 'error') broadcast(st); // reportError sends the error details itself
+  }
+
+  // ---------- Video storage in this browser (IndexedDB) ----------
+  // files store: one record per video (metadata + which chunks have arrived).
+  // chunks store: the video bytes, key [fileId, chunkIndex].
+
+  var KEEP_DAYS = 30;           // videos not watched for this long are removed
+  var SPACE_MARGIN = 150 * 1024 * 1024;
+  var db = null;
+  var files = new Map();        // id -> file record (+ runtime fields)
+  var byHandle = new Map();     // small number used in chunk headers -> file
+  var handleSeq = 0;
+  var pendingWrites = [];       // chunks not yet written to IndexedDB
+  var dirtyFiles = new Set();
+  var flushTimer = null;
+
+  function reqP(r) {
+    return new Promise(function (resolve, reject) {
+      r.onsuccess = function () { resolve(r.result); };
+      r.onerror = function () { reject(r.error); };
+    });
+  }
+
+  function txDone(tx) {
+    return new Promise(function (resolve, reject) {
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = tx.onabort = function () { reject(tx.error); };
+    });
+  }
+
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      var r = indexedDB.open('mycast', 1);
+      r.onupgradeneeded = function () {
+        r.result.createObjectStore('files', { keyPath: 'id' });
+        r.result.createObjectStore('chunks');
+      };
+      r.onsuccess = function () { resolve(r.result); };
+      r.onerror = function () { reject(r.error); };
+    });
+  }
+
+  function record(f) {
+    return {
+      id: f.id, name: f.name, title: f.title, size: f.size, mime: f.mime, chunks: f.chunks,
+      have: f.have, received: f.received, complete: f.complete, addedAt: f.addedAt,
+      lastUsed: f.lastUsed, subtitleVtt: f.subtitleVtt || ''
+    };
+  }
+
+  function attachRuntime(f) {
+    f.mem = new Map();          // chunk index -> bytes, until written to IndexedDB
+    f.outstanding = new Map();  // chunk index -> time requested from the phone
+    f.provider = null;          // phone session currently able to send this file
+    f.playhead = 0;             // chunk index the TV read most recently
+    f.h = ++handleSeq;
+    byHandle.set(f.h, f);
+    return f;
+  }
+
+  function loadLibrary() {
+    return reqP(db.transaction('files').objectStore('files').getAll()).then(function (list) {
+      list.forEach(function (rec) { files.set(rec.id, attachRuntime(rec)); });
+    });
+  }
+
+  function markDirty(f) {
+    dirtyFiles.add(f);
+    if (!flushTimer) flushTimer = setTimeout(flush, 250);
+  }
+
+  function flush() {
+    flushTimer = null;
+    if (!db || (!pendingWrites.length && !dirtyFiles.size)) return;
+    var writes = pendingWrites;
+    var dirty = Array.from(dirtyFiles);
+    pendingWrites = [];
+    dirtyFiles.clear();
+    var tx = db.transaction(['files', 'chunks'], 'readwrite');
+    var chunkStore = tx.objectStore('chunks');
+    writes.forEach(function (w) { chunkStore.put(w.data, [w.f.id, w.i]); });
+    dirty.forEach(function (f) { if (files.get(f.id) === f) tx.objectStore('files').put(record(f)); });
+    txDone(tx).then(function () {
+      writes.forEach(function (w) { if (w.f.mem.get(w.i) === w.data) w.f.mem.delete(w.i); });
+    }).catch(function (err) {
+      // Most likely the storage is full. Keep the bytes in memory and try to make room.
+      writes.forEach(function (w) { pendingWrites.push(w); });
+      dirty.forEach(function (f) { dirtyFiles.add(f); });
+      console.warn('[storage] write failed', err);
+      makeRoom(64 * 1024 * 1024, null).then(function () { flushTimer = setTimeout(flush, 2000); });
+    });
+  }
+
+  function deleteFile(f) {
+    files.delete(f.id);
+    byHandle.delete(f.h);
+    f.deleted = true;
+    f.mem.clear();
+    pendingWrites = pendingWrites.filter(function (w) { return w.f !== f; });
+    f.waiters && f.waiters.forEach(function (w) { w.resolve(false); });
+    var tx = db.transaction(['files', 'chunks'], 'readwrite');
+    tx.objectStore('files').delete(f.id);
+    tx.objectStore('chunks').delete(IDBKeyRange.bound([f.id, 0], [f.id, Number.MAX_SAFE_INTEGER]));
+    console.log('[storage] deleted ' + f.title);
+    scheduleLibrary();
+    return txDone(tx).catch(function () {});
+  }
+
+  function storageEstimate() {
+    if (!navigator.storage || !navigator.storage.estimate) return Promise.resolve(null);
+    return navigator.storage.estimate().catch(function () { return null; });
+  }
+
+  // Automatic cleanup: delete the videos used longest ago until `bytes` fit.
+  // Never deletes the video on screen, the one being made room for, or one still arriving from a phone.
+  function makeRoom(bytes, keep) {
+    return storageEstimate().then(function (est) {
+      if (!est || !est.quota) return true;
+      var free = est.quota - est.usage - SPACE_MARGIN;
+      if (free >= bytes) return true;
+      var playingId = state.player && state.player.fileId;
+      var victims = Array.from(files.values()).filter(function (f) {
+        return f !== keep && f.id !== playingId && !(f.provider && !f.complete);
+      }).sort(function (a, b) { return a.lastUsed - b.lastUsed; });
+      var chain = Promise.resolve();
+      var freed = 0;
+      victims.forEach(function (f) {
+        chain = chain.then(function () {
+          if (free + freed >= bytes) return;
+          freed += f.received * CHUNK;
+          toast('Storage full: removed "' + f.title + '" (watched longest ago)', 5000);
+          return deleteFile(f);
+        });
+      });
+      return chain.then(function () { return free + freed >= bytes; });
+    });
+  }
+
+  function removeOldVideos() {
+    var cutoff = Date.now() - KEEP_DAYS * 24 * 3600 * 1000;
+    var playingId = state.player && state.player.fileId;
+    files.forEach(function (f) {
+      if (f.lastUsed < cutoff && f.id !== playingId && !(f.provider && !f.complete)) deleteFile(f);
+    });
+  }
+
+  // ---------- Reading stored videos (for the service worker) ----------
+
+  var readWaiters = new Map(); // reqId -> waiter
+  var waiterSeq = 0;
+
+  function hasAll(f, i0, i1) {
+    for (var i = i0; i <= i1; i++) if (!f.have[i]) return false;
+    return true;
+  }
+
+  function waitForChunks(f, i0, i1, reqId) {
+    if (hasAll(f, i0, i1)) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var w = { f: f, i0: i0, i1: i1, reqId: reqId, seq: ++waiterSeq, resolve: resolve };
+      readWaiters.set(reqId || ('w' + w.seq), w);
+      w.key = reqId || ('w' + w.seq);
+      pump(f); // ask the phone for these chunks first
+    });
+  }
+
+  function wakeWaiters(f) {
+    readWaiters.forEach(function (w, key) {
+      if (w.f === f && hasAll(f, w.i0, w.i1)) {
+        readWaiters.delete(key);
+        w.resolve(true);
+      }
+    });
+  }
+
+  function readChunks(f, i0, i1) {
+    var out = new Array(i1 - i0 + 1);
+    var missing = [];
+    for (var i = i0; i <= i1; i++) {
+      var m = f.mem.get(i);
+      if (m) out[i - i0] = m; else missing.push(i);
+    }
+    if (!missing.length) return Promise.resolve(out);
+    var store = db.transaction('chunks').objectStore('chunks');
+    return Promise.all(missing.map(function (i) {
+      return reqP(store.get([f.id, i])).then(function (buf) { out[i - i0] = buf || f.mem.get(i); });
+    })).then(function () { return out; });
+  }
+
+  function readRange(f, start, end, reqId) {
+    end = Math.min(end, f.size);
+    var i0 = Math.floor(start / CHUNK);
+    var i1 = Math.floor((end - 1) / CHUNK);
+    f.playhead = i0;
+    return waitForChunks(f, i0, i1, reqId).then(function (ok) {
+      if (!ok || f.deleted) return null;
+      return readChunks(f, i0, i1).then(function (bufs) {
+        var out = new Uint8Array(end - start);
+        var pos = 0;
+        for (var k = 0; k < bufs.length; k++) {
+          if (!bufs[k]) return null;
+          var chunkStart = (i0 + k) * CHUNK;
+          var from = Math.max(start, chunkStart) - chunkStart;
+          var to = Math.min(end, chunkStart + bufs[k].byteLength) - chunkStart;
+          out.set(new Uint8Array(bufs[k], from, to - from), pos);
+          pos += to - from;
+        }
+        return out.buffer;
+      });
+    });
+  }
+
+  // ---------- Receiving from the phone ----------
+  // The TV pulls: it asks the phone for the chunks it needs most (what the video is
+  // about to play), then the rest of the file. Everything is kept, so once complete
+  // the phone is no longer needed. If the phone disconnects, it resumes on reconnect.
+
+  // Chunks in flight (48 x 16 KB = 768 KB). A steady, modest window keeps WebRTC flowing.
+  var WINDOW = 48;
+
+  function priorityChunk(f) {
+    var best = null;
+    readWaiters.forEach(function (w) {
+      if (w.f === f && (!best || w.seq > best.seq)) best = w;
+    });
+    return best ? best.i0 : f.playhead;
+  }
+
+  // Next chunks to request, starting where the TV needs data soonest. The scan remembers
+  // where it stopped, so a 100,000-chunk movie is not rescanned on every chunk.
+  function pickMissing(f, n) {
+    var start = priorityChunk(f);
+    if (f.scanStart !== start) { f.scanStart = start; f.scanOffset = 0; }
+    var out = [];
+    while (f.scanOffset < f.chunks && out.length < n) {
+      var i = (start + f.scanOffset) % f.chunks;
+      if (!f.have[i] && !f.outstanding.has(i)) out.push(i);
+      f.scanOffset++;
+    }
+    if (f.scanOffset >= f.chunks) f.scanOffset = 0; // full pass done: next time rescan for stragglers
+    return out;
+  }
+
+  function pump(f) {
+    if (f.complete || f.deleted || !f.provider) return;
+    var s = sessions.get(f.provider);
+    if (!s || !isOpen(s.ctrl)) return;
+    var now = Date.now();
+    f.outstanding.forEach(function (t, i) {
+      if (now - t > 20000) { f.outstanding.delete(i); f.scanOffset = 0; } // lost: ask again
+    });
+    // A waiting read jumps the queue even when the window is busy.
+    var urgent = [];
+    readWaiters.forEach(function (w) {
+      if (w.f !== f) return;
+      for (var i = w.i0; i <= w.i1; i++) if (!f.have[i] && !f.outstanding.has(i)) urgent.push(i);
+    });
+    var room = WINDOW - f.outstanding.size;
+    var list = urgent.slice(0, 32);
+    if (room >= WINDOW / 4) {
+      pickMissing(f, room).forEach(function (i) { if (list.indexOf(i) === -1) list.push(i); });
+    }
+    if (!list.length) return;
+    list.forEach(function (i) { f.outstanding.set(i, now); });
+    dbg('need', list.length, 'first', list[0], 'outstanding', f.outstanding.size, 'urgent', urgent.length);
+    sendTo(s, { type: 'need', h: f.h, list: list });
+  }
+
+  function receiveChunk(s, buf) {
+    if (!(buf instanceof ArrayBuffer) || buf.byteLength < 8) return;
+    var dv = new DataView(buf);
+    var f = byHandle.get(dv.getUint32(0));
+    var i = dv.getUint32(4);
+    if (!f || f.deleted || i >= f.chunks) { dbg('chunk rejected: unknown file/index', i); return; }
+    var expected = i === f.chunks - 1 ? f.size - i * CHUNK : CHUNK;
+    if (buf.byteLength - 8 !== expected) { dbg('chunk rejected: size', i, buf.byteLength - 8, expected); return; }
+    f.outstanding.delete(i);
+    if (!f.have[i]) {
+      var data = buf.slice(8);
+      f.have[i] = 1;
+      f.received++;
+      f.mem.set(i, data);
+      pendingWrites.push({ f: f, i: i, data: data });
+      if (f.received === f.chunks) {
+        f.complete = true;
+        toast('"' + f.title + '" fully received. The phone is no longer needed.', 5000);
+      }
+      markDirty(f);
+      wakeWaiters(f);
+      scheduleLibrary();
+    }
+    if (f.outstanding.size < WINDOW * 0.75) pump(f);
+  }
+
+  function offerFile(s, m) {
+    var id = String(m.id || '');
+    var size = Number(m.size);
+    if (!/^[a-z0-9]{8,40}$/.test(id) || !Number.isSafeInteger(size) || size <= 0) return;
+    var existing = files.get(id);
+    var ready = existing ? Promise.resolve(existing) : makeRoom(size, null).then(function (ok) {
+      if (!ok) throw new Error('Not enough space on the TV for this video, even after removing old ones.');
+      var chunks = Math.ceil(size / CHUNK);
+      var f = attachRuntime({
+        id: id, name: String(m.name || 'video').slice(0, 200), title: String(m.title || m.name || 'Video').slice(0, 200),
+        size: size, mime: /^video\/[\w.+-]+$/.test(m.mime) ? m.mime : 'video/mp4', chunks: chunks,
+        have: new Uint8Array(chunks), received: 0, complete: false, addedAt: Date.now(), lastUsed: Date.now(),
+        subtitleVtt: typeof m.subtitleVtt === 'string' ? m.subtitleVtt : ''
+      });
+      files.set(id, f);
+      markDirty(f);
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+      return f;
+    });
+    ready.then(function (f) {
+      if (typeof m.subtitleVtt === 'string' && m.subtitleVtt && m.subtitleVtt !== f.subtitleVtt) {
+        f.subtitleVtt = m.subtitleVtt;
+        markDirty(f);
+      }
+      f.provider = s.id;
+      f.outstanding.clear();
+      f.scanOffset = 0;
+      sendTo(s, { type: 'file-ack', id: f.id, h: f.h, received: f.received, chunks: f.chunks, complete: f.complete });
+      scheduleLibrary();
+      if (m.play) playFile(f);
+      pump(f);
+    }).catch(function (err) {
+      sendTo(s, { type: 'file-error', id: id, error: err.message });
+      toast(err.message, 6000);
+    });
+  }
+
+  function playFile(f) {
+    // Picked again after a phone refresh: don't restart a video that is already on screen.
+    if (state.player && state.player.fileId === f.id && ['error', 'ended'].indexOf(state.player.status().state) === -1) return;
+    f.lastUsed = Date.now();
+    markDirty(f);
+    swReady.then(function (scope) {
+      var url = new URL('cast/v/' + encodeURIComponent(f.id), scope).href;
+      load({ url: url, title: f.title, subtitleVtt: f.subtitleVtt, fileId: f.id });
+    }).catch(function () {
+      reportError('This TV page must be opened over https:// to play videos sent from the phone.');
+    });
+  }
+
+  // ---------- Library updates for the phones ----------
+
+  var libraryTimer = null;
+
+  function scheduleLibrary() {
+    if (!libraryTimer) libraryTimer = setTimeout(sendLibrary, 700);
+  }
+
+  function libraryMessage() {
+    var items = Array.from(files.values()).sort(function (a, b) { return b.lastUsed - a.lastUsed; }).map(function (f) {
+      return {
+        id: f.id, title: f.title, name: f.name, size: f.size, received: Math.min(f.size, f.received * CHUNK),
+        complete: f.complete, lastUsed: f.lastUsed, hasSubtitle: !!f.subtitleVtt
+      };
+    });
+    return storageEstimate().then(function (est) {
+      return { type: 'library', items: items, usage: est ? est.usage : null, quota: est ? est.quota : null, keepDays: KEEP_DAYS };
+    });
+  }
+
+  function sendLibrary(onlyTo) {
+    libraryTimer = null;
+    if (!db) return;
+    libraryMessage().then(function (msg) {
+      if (onlyTo) sendTo(onlyTo, msg); else broadcast(msg);
+      $('storage-line').textContent = msg.quota
+        ? 'TV storage: ' + formatSize(msg.usage) + ' used of ' + formatSize(msg.quota) + ' · ' + msg.items.length + ' video(s) saved'
+        : '';
+    });
+  }
+
+  function formatSize(bytes) {
+    if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + ' GB';
+    if (bytes >= 1048576) return Math.round(bytes / 1048576) + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+
+  // ---------- Service worker bridge ----------
+
+  var swReady = new Promise(function (resolve, reject) {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext) {
+      reject(new Error('Service workers need https:// or localhost'));
+      return;
+    }
+    navigator.serviceWorker.addEventListener('message', onWorkerMessage);
+    if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      if (navigator.serviceWorker.controller) return resolve(reg.scope);
+      navigator.serviceWorker.addEventListener('controllerchange', function () { resolve(reg.scope); });
+      setTimeout(function () { reject(new Error('Service worker did not start')); }, 15000);
+    }).catch(reject);
+  });
+  swReady.catch(function (err) { console.warn('[sw]', err.message); });
+
+  function onWorkerMessage(e) {
+    var m = e.data || {};
+    var port = e.ports && e.ports[0];
+    if (m.op === 'meta') {
+      var f = files.get(m.id);
+      port.postMessage(f ? { size: f.size, mime: f.mime } : null);
+    } else if (m.op === 'read') {
+      var file = files.get(m.id);
+      if (!file) return port.postMessage(null);
+      readRange(file, m.start, m.end, m.reqId).then(function (buf) {
+        if (buf) port.postMessage({ data: buf }, [buf]); else port.postMessage(null);
+      }).catch(function () { port.postMessage(null); });
+    } else if (m.op === 'cancel') {
+      var w = readWaiters.get(m.reqId);
+      if (w) { readWaiters.delete(m.reqId); w.resolve(false); }
+    }
+  }
+
+  // Keep the worker awake during long playback (each message counts as activity).
+  setInterval(function () {
+    var c = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (c) { var ch = new MessageChannel(); c.postMessage({ op: 'ping' }, [ch.port2]); }
+  }, 20000);
+
+  // ---------- Phones (WebRTC sessions) ----------
+
+  var sessions = new Map(); // phone id -> { id, peer, ctrl, data }
+  var signal = null;
+  var room = null;
+
+  function isOpen(ch) { return ch && ch.readyState === 'open'; }
+
+  function sendTo(s, msg) {
+    if (isOpen(s.ctrl)) { try { s.ctrl.send(JSON.stringify(msg)); } catch (e) {} }
+  }
+
+  function broadcast(msg) {
+    sessions.forEach(function (s) { sendTo(s, msg); });
+  }
+
+  function updateConn() {
+    var phones = 0;
+    sessions.forEach(function (s) { if (isOpen(s.ctrl)) phones++; });
+    if (!state.signalOnline && !phones) setConn('Offline. Check the internet connection…', false);
+    else if (!phones) setConn('Waiting for your phone', true);
+    else setConn(phones + (phones === 1 ? ' phone' : ' phones') + ' connected', true);
+  }
+
+  function closeSession(s) {
+    if (sessions.get(s.id) === s) sessions.delete(s.id);
+    s.peer.close();
+    files.forEach(function (f) {
+      if (f.provider === s.id) { f.provider = null; f.outstanding.clear(); f.scanOffset = 0; }
+    });
+    updateConn();
+  }
+
+  function onOffer(from, msg) {
+    if (!/^[a-z0-9]{6,32}$/.test(from) || typeof msg.sdp !== 'string') return;
+    var old = sessions.get(from);
+    if (old) closeSession(old);
+    var s = { id: from, ctrl: null, data: null, peer: null };
+    s.peer = window.MyCast.createPeer({
+      onChannel: function (ch) {
+        ch.binaryType = 'arraybuffer';
+        if (ch.label === 'ctrl') {
+          s.ctrl = ch;
+          var opened = function () {
+            updateConn();
+            toast('Phone connected', 2000);
+            sendTo(s, currentStatus());
+            sendLibrary(s);
+          };
+          ch.onopen = opened;
+          if (ch.readyState === 'open') opened();
+          ch.onmessage = function (e) {
+            var m;
+            try { m = JSON.parse(e.data); } catch (err) { return; }
+            if (m && typeof m.type === 'string') handleCtrl(s, m);
+          };
+          ch.onclose = function () { if (sessions.get(s.id) === s) closeSession(s); };
+        } else if (ch.label === 'data') {
+          s.data = ch;
+          ch.onmessage = function (e) { receiveChunk(s, e.data); };
+        }
+      },
+      onState: function (st) {
+        if (st === 'failed' || st === 'closed') { if (sessions.get(s.id) === s) closeSession(s); }
+      }
+    });
+    sessions.set(from, s);
+    s.peer.acceptOffer(msg.sdp).then(function (sdp) {
+      signal.send(from, { kind: 'answer', sdp: sdp, n: msg.n });
+    }).catch(function (err) {
+      console.warn('[peer] could not answer', err);
+      closeSession(s);
+    });
+  }
+
+  function handleCtrl(s, m) {
     var p = state.player;
-    switch (msg.type) {
-      case 'load': load(msg); break;
+    switch (m.type) {
+      case 'load': load({ url: m.url, title: m.title, subtitleVtt: m.subtitleVtt }); break;
       case 'play': if (p) { p.play(); bumpOverlay(); } break;
       case 'pause': if (p) { p.pause(); bumpOverlay(); } break;
       case 'seek': {
-        var by = Number(msg.by);
+        var by = Number(m.by);
         if (p && isFinite(by)) { p.seekBy(by); bumpOverlay(); toast((by > 0 ? '+' : '') + by + 's', 1000); }
         break;
       }
       case 'volume': {
-        var v = Number(msg.value);
+        var v = Number(m.value);
         if (!isFinite(v)) break;
         state.volume = Math.min(1, Math.max(0, v));
         if (p) p.setVolume(state.volume);
@@ -575,88 +1442,70 @@
         break;
       }
       case 'stop': stop(); break;
-      case 'open': openSite(msg.url); break;
-      case 'peers': state.phones = msg.phone || 0; break;
+      case 'open': openSite(m.url); break;
+      case 'offer-file': offerFile(s, m); break;
+      case 'play-file': { var f = files.get(m.id); if (f) playFile(f); break; }
+      case 'delete-file': {
+        var del = files.get(m.id);
+        if (!del) break;
+        if (p && p.fileId === del.id) stop();
+        deleteFile(del);
+        break;
+      }
+      case 'get-library': sendLibrary(s); break;
     }
     sendStatus();
   }
 
-  // ---------- WebSocket ----------
+  // ---------- Start ----------
 
-  function send(obj) {
-    if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify(obj));
+  // Address the phone should open. On a hosted site (Netlify, Firebase, ...) that is simply
+  // this site. When the TV page runs on localhost, a phone cannot reach "localhost", so ask
+  // the local server for this computer's Wi-Fi address (e.g. http://192.168.1.247:3000/).
+  // "?phone=<url>" overrides both, for unusual setups.
+  function phoneBase() {
+    var params = new URLSearchParams(location.search);
+    var own = new URL('./', location.href).href;
+    try { if (params.get('phone')) return Promise.resolve(new URL(params.get('phone')).href); } catch (e) {}
+    if (!/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname) || !window.fetch) return Promise.resolve(own);
+    return fetch('api/info').then(function (r) { return r.ok ? r.json() : {}; }).then(function (info) {
+      return info && info.lan && info.lan[0] ? info.lan[0] : own;
+    }).catch(function () { return own; });
   }
 
-  function sendStatus() {
-    if (!state.phones) return;
-    if (!state.player) {
-      send({ type: 'status', state: 'idle', title: '', time: 0, duration: 0, volume: state.volume });
-      return;
+  // QR code for the phone camera: opens the remote with this TV's code filled in.
+  function renderQr(url) {
+    try {
+      var qr = window.qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    } catch (e) {
+      $('qr').parentNode.hidden = true;
     }
-    var st = state.player.status();
-    if (st.state === 'error') return; // reportError already sent the details
-    send({
-      type: 'status', state: st.state, title: st.title, time: st.time,
-      duration: isFinite(st.duration) ? st.duration : -1, volume: state.volume
+  }
+
+  function startSignal() {
+    var params = new URLSearchParams(location.search);
+    room = (!params.has('newcode') && localStorage.getItem('mycast.tv.room')) || window.MyCast.randomCode();
+    localStorage.setItem('mycast.tv.room', room);
+    $('code').textContent = room.slice(0, 3) + ' ' + room.slice(3);
+    phoneBase().then(function (base) {
+      var phoneUrl = new URL(base);
+      $('phone-host').textContent = (phoneUrl.host + phoneUrl.pathname).replace(/\/$/, '');
+      renderQr(new URL('./?code=' + room, base).href);
+    });
+    window.MyCast.connectSignal({
+      room: room, id: 'tv', role: 'tv', clearInbox: true,
+      onState: function (st) { state.signalOnline = st === 'online'; updateConn(); },
+      onMessage: function (msg, from) { if (msg && msg.kind === 'offer') onOffer(from, msg); }
+    }).then(function (sig) {
+      signal = sig;
+    }).catch(function (err) {
+      setConn('Could not start pairing: ' + err.message, false);
     });
   }
 
-  function scheduleReconnect() {
-    if (state.reconnectTimer) return;
-    state.reconnectTimer = setTimeout(function () {
-      state.reconnectTimer = null;
-      connect();
-    }, 2000);
-  }
-
-  function connect() {
-    var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    var ws;
-    try {
-      ws = new WebSocket(proto + '//' + location.host + '/?role=tv');
-    } catch (e) {
-      setConn('Cannot connect. Retrying…', false);
-      scheduleReconnect();
-      return;
-    }
-    state.ws = ws;
-    setConn('Connecting…', false);
-    ws.onopen = function () { setConn('Connected. Waiting for a link from your phone.', true); };
-    ws.onmessage = function (e) {
-      var msg;
-      try { msg = JSON.parse(e.data); } catch (err) { return; }
-      if (msg && typeof msg.type === 'string') handle(msg);
-    };
-    ws.onclose = function () {
-      if (state.ws === ws) state.ws = null;
-      state.phones = 0;
-      setConn('Disconnected. Reconnecting…', false);
-      scheduleReconnect();
-    };
-    ws.onerror = function () {}; // onclose follows
-  }
-
-  // ---------- Remote control keys on the TV itself ----------
-
-  document.addEventListener('keydown', function (e) {
-    if (onGesture()) return; // first press only unlocks sound / full screen
-    var p = state.player;
-    if (!p) return;
-    var k = e.keyCode;
-    if (k === 13 || k === 32 || k === 179) {          // OK / Enter, Space, Media Play/Pause
-      if (p.status().state === 'playing') p.pause(); else p.play();
-    } else if (k === 37 || k === 227) { p.seekBy(-10); } // Left, Media Rewind
-    else if (k === 39 || k === 228) { p.seekBy(10); }    // Right, Media Fast Forward
-    else return;
-    e.preventDefault();
-    bumpOverlay();
-  });
-  document.addEventListener('click', onGesture);
-  document.addEventListener('touchend', onGesture);
-
-  // ---------- Start ----------
-
-  $('phone-url').textContent = 'Remote: ' + location.protocol + '//' + location.host + '/';
   // If a video sent from the phone stalls, the rest has not arrived yet (phone locked?).
   var stalledSince = 0;
   var stallToastShown = false;
@@ -664,18 +1513,48 @@
     renderOverlay();
     if (!state.player) return;
     sendStatus();
-    if (state.player.fromPhone && state.player.status().state === 'loading') {
+    var f = state.player.fileId && files.get(state.player.fileId);
+    if (f && !f.complete && state.player.status().state === 'loading') {
       if (!stalledSince) stalledSince = Date.now();
       if (!stallToastShown && Date.now() - stalledSince > 6000) {
         stallToastShown = true;
-        toast('Waiting for the rest of the video from your phone. Unlock the phone and open MyCast; it continues automatically.', 8000);
+        toast(f.provider
+          ? 'Receiving the video from your phone…'
+          : 'Waiting for the rest of the video. Unlock your phone and open MyCast; it continues automatically.', 8000);
       }
     } else {
       stalledSince = 0;
       stallToastShown = false;
     }
   }, 1000);
-  connect();
+
+  // Ask for more chunks regularly (covers timeouts and reconnects).
+  setInterval(function () { files.forEach(pump); }, 1000);
+
+  wireControls();
+  showCursor();
+
+  if (!window.isSecureContext) {
+    showIdle('This page is not on https://, so videos sent from the phone cannot play here. Links and YouTube still work.');
+  }
+
+  openDb().then(function (d) {
+    db = d;
+    return loadLibrary();
+  }).then(function () {
+    removeOldVideos();
+    setInterval(removeOldVideos, 6 * 3600 * 1000);
+    sendLibrary();
+  }).catch(function (err) {
+    console.warn('[storage] unavailable', err);
+    $('storage-line').textContent = 'Browser storage is not available: videos from the phone cannot be saved.';
+  }).then(startSignal);
+
+  if (navigator.wakeLock) {
+    var requestWake = function () { navigator.wakeLock.request('screen').catch(function () {}); };
+    requestWake();
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') requestWake(); });
+  }
 })();
 </script>
 </body>
