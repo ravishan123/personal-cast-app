@@ -813,9 +813,14 @@
     });
     $('storage').textContent = tvLibrary.quota
       ? formatSize(tvLibrary.usage) + ' of ' + formatSize(tvLibrary.quota) +
-        ' used. When space runs out, the videos watched longest ago are removed automatically, and videos unwatched for ' +
-        (tvLibrary.keepDays || 30) + ' days are cleared.'
+        ' used. When space runs out, the videos watched longest ago are removed automatically, and videos not watched for ' +
+        keepText() + ' are cleared.'
       : '';
+  }
+
+  function keepText() {
+    var h = tvLibrary.keepHours || (tvLibrary.keepDays ? tvLibrary.keepDays * 24 : 24);
+    return h % 24 === 0 && h > 24 ? (h / 24) + ' days' : h + ' hours';
   }
 
   // ---------- Links ----------

@@ -47,7 +47,7 @@ If the connection drops (phone locked, Wi-Fi blip), the phone reconnects and re-
 - **IndexedDB** `files` holds the metadata plus a bitmap of received chunks. `chunks` holds `[id, index] → bytes`. Writes are batched every 250 ms.
 - The **service worker** answers `cast/v/<id>` requests from the `<video>` element. It asks the TV page (via `postMessage` + `MessageChannel`) for metadata and 1 MB pieces, and supports `Range`/206, so seeking works. When bytes haven't arrived yet, the read waits and the scheduler fetches those chunks first.
 - `navigator.storage.persist()` is requested so the browser doesn't evict videos.
-- **Cleanup:** before accepting a new video, the TV checks `navigator.storage.estimate()`. If there isn't room, it deletes least-recently-watched videos (never the one playing, or one still being received). Every 6 hours, videos unwatched for 30 days are deleted.
+- **Cleanup:** before accepting a new video, the TV checks `navigator.storage.estimate()`. If there isn't room, it deletes least-recently-watched videos (never the one playing, or one still being received). Every hour, videos not watched for 24 hours (`KEEP_HOURS`) are deleted.
 
 ## TV controls
 

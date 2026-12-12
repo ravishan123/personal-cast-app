@@ -931,7 +931,7 @@
   // files store: one record per video (metadata + which chunks have arrived).
   // chunks store: the video bytes, key [fileId, chunkIndex].
 
-  var KEEP_DAYS = 30;           // videos not watched for this long are removed
+  var KEEP_HOURS = 24;          // videos not watched for this long are removed
   var SPACE_MARGIN = 150 * 1024 * 1024;
   var db = null;
   var files = new Map();        // id -> file record (+ runtime fields)
@@ -1064,7 +1064,7 @@
   }
 
   function removeOldVideos() {
-    var cutoff = Date.now() - KEEP_DAYS * 24 * 3600 * 1000;
+    var cutoff = Date.now() - KEEP_HOURS * 3600 * 1000;
     var playingId = state.player && state.player.fileId;
     files.forEach(function (f) {
       if (f.lastUsed < cutoff && f.id !== playingId && !(f.provider && !f.complete)) deleteFile(f);
@@ -1285,7 +1285,7 @@
       };
     });
     return storageEstimate().then(function (est) {
-      return { type: 'library', items: items, usage: est ? est.usage : null, quota: est ? est.quota : null, keepDays: KEEP_DAYS };
+      return { type: 'library', items: items, usage: est ? est.usage : null, quota: est ? est.quota : null, keepHours: KEEP_HOURS };
     });
   }
 
@@ -1543,7 +1543,7 @@
     return loadLibrary();
   }).then(function () {
     removeOldVideos();
-    setInterval(removeOldVideos, 6 * 3600 * 1000);
+    setInterval(removeOldVideos, 3600 * 1000); // check every hour
     sendLibrary();
   }).catch(function (err) {
     console.warn('[storage] unavailable', err);
