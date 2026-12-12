@@ -1,5 +1,5 @@
-# Netlify: publish the static app. No build step.
-# Pairing uses Firebase Realtime Database: put your Firebase config in public/config.js.
+# Netlify: publish the static app. No build step, no settings needed.
+# Pairing uses the free public PeerJS server by default (see public/config.js for options).
 [build]
   publish = "public"
   command = ""

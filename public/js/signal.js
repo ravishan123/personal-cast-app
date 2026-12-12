@@ -1,7 +1,9 @@
 // MyCast shared code for the phone and TV pages (plain ES2018, no build step).
 //
-// 1. Signaling: a tiny "mailbox" used only to introduce the phone and the TV.
-//    Cloud mode uses Firebase Realtime Database. Local mode uses the MyCast Node server.
+// 1. Signaling: used only to introduce the phone and the TV. Three ways, picked by connectSignal():
+//    - PeerJS (default on static hosts like Netlify): the free public PeerJS server, no setup.
+//    - Firebase Realtime Database: when config.js has a firebase config.
+//    - Local: the MyCast Node server (npm start), detected automatically.
 // 2. Peer: one WebRTC connection with two data channels:
 //    "ctrl" (JSON commands) and "data" (binary video chunks, phone -> TV).
 //    Once connected, everything goes directly between the devices over Wi-Fi.
@@ -9,6 +11,7 @@
   'use strict';
 
   var FIREBASE_VERSION = '10.14.1';
+  var PEERJS_SRC = 'vendor/peerjs.min.js'; // PeerJS 1.5.4 (MIT); needs Chrome 80+
   var ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
 
   // Video chunk size. Measured: 16 KB messages flow steadily over WebRTC, while 63 KB
@@ -53,9 +56,6 @@
     return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8) + file.size.toString(36);
   }
 
-  function mode() {
-    return window.MYCAST_CONFIG && window.MYCAST_CONFIG.firebase ? 'cloud' : 'local';
-  }
 
   // ---------- Signaling ----------
   // connect({ room, id, role, onMessage(msg, fromId), onState('online'|'offline'), clearInbox })
@@ -131,9 +131,110 @@
     });
   }
 
+  // PeerJS mode. The public server only relays genuine PeerJS connection messages, so
+  // instead of a mailbox we let PeerJS set up the WebRTC connection, then open our own two
+  // channels ("ctrl" and "data") on it as pre-agreed (negotiated) channels. The rest of the
+  // app sees the same channels as in the other modes.
+  //
+  // Phone: signal.dial({ onChannel, onState }) returns { pc, close }.
+  // TV:    opts.onDial(phoneId, accept), where accept({ onChannel, onState }) does the same.
+  function peerjsSignal(server, opts) {
+    return loadScript(PEERJS_SRC).then(function () {
+      if (typeof window.Peer !== 'function') throw new Error('PeerJS did not load (this browser may be too old)');
+      var prefix = 'mycast-' + opts.room + '-';
+      var tvId = prefix + 'tv';
+      var closed = false;
+      var peer = null;
+      var timer = null;
+      var taken = 0;
+
+      function wrap(conn, h) {
+        var pc = conn.peerConnection;
+        h.onChannel(pc.createDataChannel('ctrl', { negotiated: true, id: 10 }));
+        h.onChannel(pc.createDataChannel('data', { negotiated: true, id: 11 }));
+        pc.addEventListener('iceconnectionstatechange', function () { h.onState(pc.iceConnectionState); });
+        conn.on('close', function () { h.onState('closed'); });
+        return {
+          pc: pc,
+          close: function () { try { conn.close(); } catch (e) {} try { pc.close(); } catch (e) {} }
+        };
+      }
+
+      function later(fn, ms) {
+        clearTimeout(timer);
+        timer = setTimeout(function () { if (!closed) fn(); }, ms);
+      }
+
+      function start() {
+        // A phone adds a random suffix, so a quick page reload never collides with its old id.
+        var myId = opts.role === 'tv' ? tvId : prefix + opts.id + '-' + randomId(4);
+        var options = { config: { iceServers: ICE_SERVERS }, debug: 0 };
+        if (server && typeof server === 'object') Object.keys(server).forEach(function (k) { options[k] = server[k]; });
+        var p = peer = new window.Peer(myId, options);
+        p.on('open', function () { if (p === peer) { taken = 0; opts.onState('online'); } });
+        p.on('disconnected', function () {
+          if (p !== peer || closed || p.destroyed) return;
+          opts.onState('offline');
+          later(function () { if (p === peer && !p.destroyed) p.reconnect(); }, 2000);
+        });
+        p.on('error', function (err) {
+          if (p !== peer) return;
+          var type = err && err.type;
+          if (type === 'peer-unavailable') return; // the TV is not online yet; the phone retries
+          if (type === 'unavailable-id') {
+            // Our id is still registered: an old tab, or the server has not noticed a reload yet
+            // (it can take up to a minute). Another TV may also be using this code.
+            taken++;
+            if (opts.role === 'tv' && taken >= 15 && opts.onIdTaken) { closed = true; p.destroy(); opts.onIdTaken(); return; }
+          }
+          opts.onState('offline');
+          later(function () { if (p === peer) { p.destroy(); start(); } }, type === 'unavailable-id' ? 5000 : 3000);
+        });
+        p.on('connection', function (conn) {
+          var phone = conn.metadata && conn.metadata.phone;
+          if (opts.role !== 'tv' || !opts.onDial || typeof phone !== 'string' || conn.peer.indexOf(prefix + phone) !== 0) {
+            conn.close();
+            return;
+          }
+          opts.onDial(phone, function (h) { return wrap(conn, h); });
+        });
+      }
+
+      start();
+      return {
+        direct: true,
+        dial: function (h) {
+          var conn = peer && !peer.disconnected && peer.connect(tvId, {
+            label: 'mycast', serialization: 'raw', reliable: true, metadata: { phone: opts.id }
+          });
+          if (!conn) throw new Error('not connected to the pairing server');
+          return wrap(conn, h);
+        },
+        send: function () {},
+        close: function () { closed = true; clearTimeout(timer); if (peer) peer.destroy(); }
+      };
+    });
+  }
+
+  // Is this page served by the MyCast Node server? (Static hosts answer 404.)
+  function hasLocalServer() {
+    if (!window.fetch) return Promise.resolve(false);
+    return fetch('api/info', { cache: 'no-store' }).then(function (r) {
+      return r.ok && /json/.test(r.headers.get('content-type') || '');
+    }).catch(function () { return false; });
+  }
+
+  // config.js: { firebase: {...} } uses Firebase; { signal: 'peerjs' | 'local' } forces a mode;
+  // otherwise the local server is used when present, else PeerJS. { peerjs: { host, port,
+  // path, key, secure } } points PeerJS at your own server instead of the public one.
   function connectSignal(opts) {
-    var cfg = window.MYCAST_CONFIG && window.MYCAST_CONFIG.firebase;
-    return cfg ? firebaseSignal(cfg, opts) : localSignal(opts);
+    var cfg = window.MYCAST_CONFIG || {};
+    if (cfg.firebase) return firebaseSignal(cfg.firebase, opts);
+    if (cfg.signal === 'local') return localSignal(opts);
+    if (cfg.signal === 'peerjs') return peerjsSignal(cfg.peerjs, opts);
+    return hasLocalServer().then(function (local) {
+      return local ? localSignal(opts) : peerjsSignal(cfg.peerjs, opts);
+    });
   }
 
   // ---------- Peer ----------
@@ -188,7 +289,6 @@
 
   window.MyCast = {
     CHUNK: CHUNK,
-    mode: mode,
     loadScript: loadScript,
     randomId: randomId,
     randomCode: randomCode,

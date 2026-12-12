@@ -26,8 +26,11 @@ That's expected until the send reaches 100%: a locked phone stops running web pa
 **The TV ran out of space**
 Old videos are removed automatically (least recently watched first). You can also delete them from the phone under "On the TV". Browsers give a site a share of free disk space, so freeing space on the TV box helps.
 
-**"Could not start pairing" (TV) / "Pairing service unavailable" (phone)**
-`public/config.js` has an incomplete Firebase config, or the database rules weren't published. See [hosting](hosting.md).
+**The TV shows "Offline", or "Could not start pairing" / "Pairing service unavailable"**
+- The TV can't reach the pairing server. Check the internet connection: pairing needs internet, even though videos don't.
+- On a hosted site the free public PeerJS server is used. If it is down, wait a few minutes, or configure your own PeerJS server or Firebase ([hosting](hosting.md#optional-more-reliable-pairing)).
+- With a Firebase config: check the values in `public/config.js` and that the database rules were published.
+- Very old TV browsers (before Chrome 80) can't run PeerJS. Update Chrome / Android System WebView on the TV box, or use the local server (`npm start`).
 
 **Debug logs**
 Run `localStorage.mycastDebug = '1'` in the browser console (TV or phone), then reload. Remote-debug an Android TV box from a computer with `chrome://inspect`.

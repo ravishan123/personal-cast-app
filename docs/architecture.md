@@ -7,17 +7,20 @@
 | `public/tv.html` | TV receiver: players (video/HLS/YouTube), YouTube-style controls, video storage, chunk scheduler, WebRTC answerer |
 | `public/index.html` | Phone remote: pairing, now playing, sending files, library, links |
 | `public/sw.js` | Service worker: serves stored videos at `cast/v/<id>` with HTTP Range |
-| `public/js/signal.js` | Pairing transport (Firebase or local WebSocket) and a small WebRTC wrapper |
+| `public/js/signal.js` | Pairing (PeerJS, Firebase or local WebSocket) and a small WebRTC wrapper |
 | `server.js` | Optional local server: static files, pairing relay, `/api/info`, classic mode |
 
 ## Pairing
 
 The TV picks a random 6-digit room code (kept in `localStorage`, so it survives reloads; `?newcode` makes a new one) and shows it as text and as a QR code for `<site>/?code=<room>`.
 
-Each device has a mailbox: `rooms/<room>/inbox/<id>`. The TV's id is `tv`, and each phone uses a random id. A message is `{f: from, d: JSON data, t: timestamp}`. The receiver deletes each message after reading it.
+`connectSignal()` picks one of three ways to introduce the devices:
 
-- **Cloud mode** (`config.js` has a Firebase config): mailboxes live in Firebase Realtime Database. See `database.rules.json`.
-- **Local mode** (`firebase: null`): the same messages go over the Node server's WebSocket (`{type:'signal', room, from, to, msg}`). When the TV page runs on `localhost`, it asks `GET /api/info` for the computer's LAN address and puts that in the QR code.
+1. **Firebase**, if `config.js` has a `firebase` config. Each device has a mailbox `rooms/<room>/inbox/<id>` (the TV's id is `tv`, phones use a random id). A message is `{f: from, d: JSON data, t: timestamp}`, and the receiver deletes each message after reading. See `database.rules.json`.
+2. **Local**, if the page is served by the MyCast Node server (`GET api/info` answers with JSON). The same mailbox messages go over its WebSocket (`{type:'signal', room, from, to, msg}`). When the TV page runs on `localhost`, it puts the computer's LAN address from `api/info` into the QR code.
+3. **PeerJS** otherwise (static hosts). The TV registers as `mycast-<room>-tv` on the PeerJS server, and the phone as `mycast-<room>-<phoneId>-<random>`. The public server only relays genuine PeerJS connection messages, so here PeerJS itself negotiates the WebRTC connection (with trickle ICE). Both sides then open the `ctrl` and `data` channels on it as negotiated channels (ids 10 and 11). The PeerJS library is loaded only in this mode, because it needs Chrome 80+.
+
+`config.js` can force a mode (`signal: 'peerjs' | 'local'`) or point PeerJS at your own server (`peerjs: {host, port, path, key, secure}`).
 
 ## Connection
 
@@ -26,7 +29,7 @@ The phone makes the WebRTC offer, with two data channels:
 - `ctrl`: JSON commands and status (`load`, `play`, `pause`, `seek`, `volume`, `stop`, `offer-file`, `play-file`, `delete-file`, `get-library`; TV → phone: `status`, `library`, `file-ack`, `need`).
 - `data`: binary video chunks.
 
-ICE is non-trickle (gather up to 3 s, then send one SDP). The offer carries a nonce so stale answers are ignored. STUN is `stun.l.google.com`; on the same LAN, host candidates connect directly.
+In the mailbox modes, ICE is non-trickle (gather up to 3 s, then send one SDP). The offer carries a nonce so stale answers are ignored. STUN is `stun.l.google.com`; on the same LAN, host candidates connect directly.
 
 ## Sending a video
 

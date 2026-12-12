@@ -24,7 +24,7 @@ Videos go straight over your Wi-Fi with WebRTC. No app, no account, no upload to
 - **A real TV player.** YouTube-style controls appear when the mouse moves or a remote key is pressed, then hide again along with the cursor. Includes a seek bar with preview time, ±10 s, volume, subtitles toggle and full screen.
 - **Refresh-proof.** Reload the phone or the TV and everything reconnects. Playback is never interrupted.
 - **Clean, Apple-style UI.** Dark and light mode, system fonts, big touch targets.
-- **Old TVs welcome.** Plain ES2018, no build step, works on Chrome for Android 10 TV boxes.
+- **Old TVs welcome.** Plain ES2018, no build step, works on Chrome for Android 10 TV boxes (hosted pairing via PeerJS needs Chrome 80+).
 
 ## Quick start (one computer)
 
@@ -48,13 +48,13 @@ Open the TV address on the TV, then scan the QR code with your phone. If you ope
 
 ## Host it for free (recommended)
 
-MyCast is a static site, so any free host works. Phone and TV find each other through a free Firebase Realtime Database. Only the tiny pairing messages go through it; videos never leave your Wi-Fi.
+MyCast is a static site, so any free host works, with **no setup**: deploy the `public/` folder and it works. Phone and TV are introduced by the free public [PeerJS](https://peerjs.com) server. Only a few small connection messages go through it; videos never leave your Wi-Fi. For extra reliability you can use your own Firebase or PeerJS server instead (see `public/config.js`).
 
 - **Netlify:** connect the repo; `netlify.toml` is included. See [docs/hosting.md](docs/hosting.md#netlify).
 - **Firebase Hosting:** `firebase deploy`; `firebase.json` is included. See [docs/hosting.md](docs/hosting.md#firebase-hosting).
 - **GitHub Pages, Vercel, Cloudflare Pages:** publish the `public/` folder. See [docs/hosting.md](docs/hosting.md#other-hosts).
 
-Then open `https://your-site/tv` on the TV and `https://your-site` on the phone (or just scan the QR code).
+Then open `https://your-site/tv` on the TV and scan the QR code with your phone.
 
 ## Using it
 
@@ -83,7 +83,7 @@ With a mouse: move it to show the controls, click the picture to play/pause, dou
 ## How it works
 
 ```
- Phone ──── pairing messages ────► Firebase RTDB (or the local Node server) ◄──── TV
+ Phone ──── pairing messages ────► PeerJS server (or Firebase / the local Node server) ◄──── TV
    │                                                                              ▲
    └──────────── WebRTC data channel, directly over your Wi-Fi ───────────────────┘
                  (control messages + 16 KB video chunks the TV asks for)
@@ -99,6 +99,7 @@ Details are in [docs/architecture.md](docs/architecture.md).
 npm start            # local server on :3000 (pairing via WebSocket, no Firebase needed)
 npm test             # server tests
 npm run test:e2e     # real-browser test: pairs a TV and a phone, sends videos, checks everything
+MYCAST_SIGNAL=peerjs npm run test:e2e   # the same, pairing through the public PeerJS server
 node scripts/screenshots.js   # regenerate docs/images
 ```
 
@@ -113,7 +114,7 @@ public/            the app (this is what gets hosted)
   sw.js            service worker: plays stored videos with seeking
   js/signal.js     pairing (Firebase or local) + WebRTC helpers
   config.js        your Firebase config (null = local mode)
-  vendor/          qrcode-generator (MIT)
+  vendor/          qrcode-generator, PeerJS (both MIT)
 server.js          local server: static files + pairing relay (+ classic mode)
 classic/           older server-based version, see docs/classic.md
 test/              server and end-to-end tests
@@ -124,4 +125,4 @@ More docs: [Troubleshooting](docs/troubleshooting.md) · [Classic server mode](d
 
 ## License
 
-[MIT](LICENSE). Includes [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT).
+[MIT](LICENSE). Includes [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase and [PeerJS](https://github.com/peers/peerjs) by Michelle Bu, Eric Zhang and contributors (both MIT).

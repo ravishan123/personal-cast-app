@@ -1,18 +1,15 @@
-// MyCast settings.
+// MyCast settings. The defaults work everywhere; you don't need to change anything.
 //
-// Cloud mode: paste your Firebase web app config here (see README, "Host it free on Firebase").
-// It is used only to pair the phone and the TV; videos go directly over your Wi-Fi.
-// These values are not secret: every Firebase web app ships them to the browser.
+// How the phone and TV find each other (only for that; videos always go directly over Wi-Fi):
+//   - Served by the MyCast Node server (npm start)? It is used automatically.
+//   - Anywhere else (Netlify, GitHub Pages, ...): the free public PeerJS server, no setup.
 //
-// Local mode: leave firebase as null. Pairing then goes through the MyCast Node server
-// (npm start) that serves these pages. Good for testing on one computer.
+// Optional:
+//   signal: 'peerjs' | 'local'   force one of the above
+//   peerjs: { host: 'peer.example.com', port: 443, path: '/', key: 'peerjs', secure: true }
+//                                use your own PeerJS server (https://github.com/peers/peerjs-server)
+//   firebase: { apiKey, authDomain, databaseURL, projectId, appId }
+//                                use your own Firebase Realtime Database instead (most reliable;
+//                                see docs/hosting.md). These values are not secret.
 window.MYCAST_CONFIG = {
-  firebase: null
-  // firebase: {
-  //   apiKey: "…",
-  //   authDomain: "your-project.firebaseapp.com",
-  //   databaseURL: "https://your-project-default-rtdb.firebaseio.com",
-  //   projectId: "your-project",
-  //   appId: "…"
-  // }
 };

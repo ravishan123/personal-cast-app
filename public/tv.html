@@ -1368,7 +1368,7 @@
     sessions.forEach(function (s) { if (isOpen(s.ctrl)) phones++; });
     if (state.noServer && !phones) {
       setConn('Pairing is not set up on this site', false);
-      if (!state.player) $('idle-error').textContent = 'Add your Firebase settings to public/config.js and deploy again. See docs/hosting.md.';
+      if (!state.player) $('idle-error').textContent = 'config.js says signal: \'local\', but no MyCast server is running here. Remove that line, or start the server with npm start.';
     }
     else if (!state.signalOnline && !phones) setConn('Offline. Check the internet connection…', false);
     else if (!phones) setConn('Waiting for your phone', true);
@@ -1384,12 +1384,14 @@
     updateConn();
   }
 
-  function onOffer(from, msg) {
-    if (!/^[a-z0-9]{6,32}$/.test(from) || typeof msg.sdp !== 'string') return;
+  // A phone is connecting. makePeer({ onChannel, onState }) creates its WebRTC connection:
+  // createPeer for the mailbox modes, or the PeerJS connection it dialled.
+  function startSession(from, makePeer) {
+    if (!/^[a-z0-9]{6,32}$/.test(from)) return null;
     var old = sessions.get(from);
     if (old) closeSession(old);
     var s = { id: from, ctrl: null, data: null, peer: null };
-    s.peer = window.MyCast.createPeer({
+    s.peer = makePeer({
       onChannel: function (ch) {
         ch.binaryType = 'arraybuffer';
         if (ch.label === 'ctrl') {
@@ -1418,6 +1420,13 @@
       }
     });
     sessions.set(from, s);
+    return s;
+  }
+
+  function onOffer(from, msg) {
+    if (typeof msg.sdp !== 'string') return;
+    var s = startSession(from, window.MyCast.createPeer);
+    if (!s) return;
     s.peer.acceptOffer(msg.sdp).then(function (sdp) {
       signal.send(from, { kind: 'answer', sdp: sdp, n: msg.n });
     }).catch(function (err) {
@@ -1502,7 +1511,14 @@
     window.MyCast.connectSignal({
       room: room, id: 'tv', role: 'tv', clearInbox: true,
       onState: function (st) { state.signalOnline = st === 'online'; state.noServer = st === 'no-server'; updateConn(); },
-      onMessage: function (msg, from) { if (msg && msg.kind === 'offer') onOffer(from, msg); }
+      onMessage: function (msg, from) { if (msg && msg.kind === 'offer') onOffer(from, msg); },
+      onDial: function (from, accept) { startSession(from, accept); },
+      onIdTaken: function () {
+        // Another TV is using this code: pick a new one.
+        localStorage.removeItem('mycast.tv.room');
+        signal = null;
+        startSignal();
+      }
     }).then(function (sig) {
       signal = sig;
     }).catch(function (err) {

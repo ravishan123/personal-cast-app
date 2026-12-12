@@ -7,6 +7,8 @@
 //
 // Needs Chrome, Chromium, Edge or Brave installed. Run with: npm run test:e2e
 // (set CHROME_PATH=/path/to/browser if it is not found automatically).
+// MYCAST_SIGNAL=peerjs npm run test:e2e pairs through the public PeerJS server instead of
+// the local server (what a Netlify-hosted copy does).
 
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -112,7 +114,17 @@ async function makeVideo(page, seconds) {
       '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   });
   const logs = [];
-  const watch = (name, p) => {
+  const SIGNAL = process.env.MYCAST_SIGNAL;
+  if (SIGNAL) console.log('Pairing: ' + SIGNAL);
+  const watch = async (name, p) => {
+    if (SIGNAL) {
+      await p.setRequestInterception(true);
+      p.on('request', (r) => {
+        if (new URL(r.url()).pathname === '/config.js') {
+          r.respond({ contentType: 'text/javascript', body: 'window.MYCAST_CONFIG = { signal: ' + JSON.stringify(SIGNAL) + ' };' });
+        } else r.continue();
+      });
+    }
     p.on('console', (m) => logs.push(name + ' console.' + m.type() + ': ' + m.text()));
     p.on('pageerror', (e) => logs.push(name + ' PAGE ERROR: ' + e.message));
     p.on('dialog', (d) => d.accept());
@@ -124,8 +136,8 @@ async function makeVideo(page, seconds) {
     const phone = await phoneCtx.newPage();
     await tv.setViewport({ width: 1280, height: 720 });
     await phone.setViewport({ width: 390, height: 844 });
-    watch('tv', tv);
-    watch('phone', phone);
+    await watch('tv', tv);
+    await watch('phone', phone);
 
     await phone.goto(BASE + '/');
     const vid = await makeVideo(phone, 30);
@@ -210,7 +222,7 @@ async function makeVideo(page, seconds) {
     await until(() => tv.evaluate(() => navigator.serviceWorker.controller !== null), 10000, 'sw after reload');
     const phone2 = await phoneCtx.newPage();
     await phone2.setViewport({ width: 390, height: 844 });
-    watch('phone2', phone2);
+    await watch('phone2', phone2);
     await phoneCtx.overridePermissions(BASE, []);
     await phone2.evaluateOnNewDocument(() => localStorage.removeItem('mycast.phone.room'));
     await phone2.goto(BASE + '/?code=' + code); // what scanning the TV's QR code opens

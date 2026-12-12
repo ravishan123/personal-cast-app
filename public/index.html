@@ -482,7 +482,7 @@
       room: room, id: phoneId, role: 'phone', clearInbox: true,
       onState: function (st) {
         signalOnline = st === 'online';
-        if (st === 'no-server' && !noServer) flash('Pairing is not set up on this site: add Firebase settings to config.js');
+        if (st === 'no-server' && !noServer) flash('Pairing is not set up on this site (no MyCast server found)');
         noServer = st === 'no-server';
         setStatus();
         if (signalOnline) connectPeer();
@@ -503,8 +503,9 @@
 
   function closePeer() {
     clearTimeout(answerTimer);
-    if (peer) peer.close();
-    peer = null;
+    var old = peer;
+    peer = null; // first, so close events from the old connection are ignored
+    if (old) old.close();
     ctrl = null;
     data = null;
     connecting = false;
@@ -522,7 +523,8 @@
     connecting = true;
     setStatus();
     var lost = false;
-    var p = window.MyCast.createPeer({
+    var p;
+    var handlers = {
       onChannel: function (ch) {
         ch.binaryType = 'arraybuffer';
         if (ch.label === 'ctrl') {
@@ -545,7 +547,7 @@
           }, 4000);
         }
       }
-    });
+    };
     function onLost() {
       if (lost || peer !== p) return;
       lost = true;
@@ -554,11 +556,7 @@
       renderSends();
       scheduleReconnect(2000);
     }
-    peer = p;
-    var n = offerNonce = window.MyCast.randomId(8);
-    p.makeOffer().then(function (sdp) {
-      if (peer !== p) return;
-      signal.send('tv', { kind: 'offer', sdp: sdp, n: n });
+    function noAnswer() {
       answerTimer = setTimeout(function () {
         if (peer === p && !isOpen(ctrl)) { // TV not answering (off, or wrong code)
           closePeer();
@@ -566,6 +564,22 @@
           scheduleReconnect(3000);
         }
       }, 10000);
+    }
+    if (signal.direct) { // PeerJS: it dials the TV and sets up the connection itself
+      try { p = peer = signal.dial(handlers); } catch (e) {
+        connecting = false;
+        scheduleReconnect(3000);
+        return;
+      }
+      noAnswer();
+      return;
+    }
+    p = peer = window.MyCast.createPeer(handlers);
+    var n = offerNonce = window.MyCast.randomId(8);
+    p.makeOffer().then(function (sdp) {
+      if (peer !== p) return;
+      signal.send('tv', { kind: 'offer', sdp: sdp, n: n });
+      noAnswer();
     }).catch(function () {
       closePeer();
       scheduleReconnect(3000);

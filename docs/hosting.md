@@ -1,16 +1,62 @@
 # Hosting MyCast
 
-MyCast is a static site (`public/`). Hosting it gives you **https**, which the TV needs to store videos (service worker, IndexedDB persistence) and the phone needs to keep its screen on while sending.
+MyCast is a static site (`public/`), with no build step and **nothing to configure**. Hosting gives you **https**, which the TV needs to store videos (service worker, IndexedDB) and the phone needs to keep its screen on while sending.
 
-A static host has no server of its own, so the phone and TV need a meeting point to find each other. MyCast uses a free **Firebase Realtime Database** for that. It carries only small pairing messages (WebRTC offers and answers). Videos and remote commands go directly between the devices over your Wi-Fi.
+Phone and TV are introduced by the free public [PeerJS](https://peerjs.com) server (`0.peerjs.com`). It only passes the few small messages needed to start a WebRTC connection. Videos and remote commands then go directly between the devices over your Wi-Fi.
 
-## 1. Create the pairing database (free, about 5 minutes)
+## Netlify
 
-1. Go to the [Firebase console](https://console.firebase.google.com/) and **Add project**. Analytics isn't needed.
-2. **Build → Realtime Database → Create database**. Pick a location and start in **locked mode**.
-3. Open the **Rules** tab, paste the contents of [`database.rules.json`](../database.rules.json) and **Publish**. These rules only allow short-lived messages in 6-digit rooms; everything else is denied.
-4. **Project settings (gear) → Your apps → Web (`</>`)**. Register an app (no hosting needed here) and copy the `firebaseConfig` values.
-5. Put them in [`public/config.js`](../public/config.js):
+`netlify.toml` is included: it publishes `public/`, has no build step, and maps `/tv` to `tv.html`.
+
+1. Push the repo to GitHub.
+2. In [app.netlify.com](https://app.netlify.com/): **Add new site → Import an existing project → GitHub**, then pick the repo.
+3. Leave the build command empty. The publish directory comes from `netlify.toml` (`public`). Click **Deploy**.
+4. Open `https://<your-site>.netlify.app/tv` on the TV and scan the QR code with your phone.
+
+No Git? Drag the `public` folder onto **Sites → Add new site → Deploy manually**.
+
+Every push to GitHub redeploys automatically.
+
+## Firebase Hosting
+
+`firebase.json` is included.
+
+```bash
+npm install -g firebase-tools
+firebase login
+firebase use --add            # pick your project
+firebase deploy --only hosting
+```
+
+## Other hosts
+
+Publish the `public/` folder as-is.
+
+- **GitHub Pages:** Settings → Pages → deploy from a branch, or a workflow that uploads `public/`. Sub-folder URLs like `https://you.github.io/mycast/` work, because every path in the app is relative. Open `…/mycast/tv.html` on the TV (GitHub Pages has no `/tv` rewrite).
+- **Vercel:** import the repo, set **Output directory** to `public`, framework "Other".
+- **Cloudflare Pages:** build command empty, output directory `public`.
+
+## Optional: more reliable pairing
+
+The public PeerJS server is free and run by volunteers, so it is occasionally slow or down. If that bothers you, point MyCast at a service you control in `public/config.js`.
+
+### Your own PeerJS server
+
+Run [peerjs-server](https://github.com/peers/peerjs-server) anywhere (for example `npx peer --port 9000`, or a free Render/Fly.io instance), then:
+
+```js
+window.MYCAST_CONFIG = {
+  peerjs: { host: 'peer.example.com', port: 443, path: '/', key: 'peerjs', secure: true }
+};
+```
+
+### Firebase Realtime Database (free)
+
+1. [Firebase console](https://console.firebase.google.com/) → **Add project**.
+2. **Build → Realtime Database → Create database**, in locked mode.
+3. In the **Rules** tab, paste [`database.rules.json`](../database.rules.json) and click **Publish**.
+4. **Project settings → Your apps → Web (`</>`)**: register an app and copy the config.
+5. In `public/config.js`:
 
 ```js
 window.MYCAST_CONFIG = {
@@ -24,46 +70,10 @@ window.MYCAST_CONFIG = {
 };
 ```
 
-These values are **not secrets**: every Firebase web app sends them to the browser. Access is controlled by the database rules. For extra safety, restrict the API key to your site's domain in Google Cloud console → APIs & Services → Credentials → the "Browser key" → Website restrictions.
-
-The free Spark plan (1 GB stored, 10 GB/month transfer) is far more than pairing needs.
-
-## Netlify
-
-`netlify.toml` is included: it publishes `public/`, has no build step, and maps `/tv` to `tv.html`.
-
-1. Push the repo, with your `public/config.js`, to GitHub.
-2. In [app.netlify.com](https://app.netlify.com/): **Add new site → Import an existing project → GitHub**, then pick the repo.
-3. Leave the build command empty. The publish directory comes from `netlify.toml` (`public`). Click **Deploy**.
-4. Open `https://<your-site>.netlify.app/tv` on the TV and scan the QR code with your phone.
-
-No Git? Drag the `public` folder onto **Sites → Add new site → Deploy manually**.
-
-Every push to GitHub redeploys automatically. Optionally set a custom domain under **Domain management**.
-
-## Firebase Hosting
-
-`firebase.json` is included.
-
-```bash
-npm install -g firebase-tools
-firebase login
-firebase use --add            # pick your project
-firebase deploy               # deploys hosting + database rules
-```
-
-Open `https://<project>.web.app/tv` on the TV.
-
-## Other hosts
-
-Publish the `public/` folder as-is. There is no build step.
-
-- **GitHub Pages:** Settings → Pages → deploy from a branch, or a workflow that uploads `public/`. Sub-folder URLs like `https://you.github.io/mycast/` work, because every path in the app is relative. Open `…/mycast/tv.html` on the TV (GitHub Pages has no `/tv` rewrite).
-- **Vercel:** import the repo, set **Output directory** to `public`, framework "Other".
-- **Cloudflare Pages:** build command empty, output directory `public`.
+These values are not secrets: every Firebase web app sends them to the browser, and the database rules control access. You can also restrict the API key to your domain in Google Cloud console.
 
 ## Checklist when something doesn't work
 
-- The TV shows **"Could not start pairing"** (phone: "Pairing service unavailable"): `config.js` is missing values, or the database rules weren't published.
-- The phone stays on **"Looking for the TV…"**: is the TV page open, and are both on the same Wi-Fi? See [troubleshooting](troubleshooting.md).
-- You changed `config.js` and nothing happened: hard-reload the TV page. HTML/JS are served with `no-cache` headers, but some TV browsers cache aggressively.
+- The phone stays on **"Looking for the TV…"**: is the TV page open and showing "Waiting for your phone"? Are both on the same Wi-Fi? See [troubleshooting](troubleshooting.md).
+- The TV shows **"Offline"**: the pairing server can't be reached. Check the internet connection. If the public PeerJS server is down, wait a bit or use one of the options above.
+- You changed `config.js` and nothing happened: hard-reload the pages. HTML/JS are served with `no-cache` headers, but some TV browsers cache aggressively.
