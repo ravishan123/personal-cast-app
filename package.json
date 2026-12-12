@@ -1,0 +1,17 @@
+{
+  "name": "mycast",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Send video links from your phone to a TV browser on the same Wi-Fi.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=14"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
