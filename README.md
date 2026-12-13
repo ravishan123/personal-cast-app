@@ -15,7 +15,7 @@ Videos go straight over your Wi-Fi with WebRTC. No app, no account, no upload to
 
 ## Features
 
-- **Scan and cast.** The TV shows a QR code. Scan it with the phone camera and the remote opens, already connected.
+- **Scan and cast.** The TV shows a QR code. Scan it with the phone camera and the remote opens, already connected. You can also scan it or type the code inside MyCast.
 - **Videos from your phone, no upload.** Pick a video and it starts playing on the TV within seconds while the rest streams over Wi-Fi, directly phone → TV.
 - **Lock your phone, keep watching.** The TV saves the video in its own browser storage. Once the send hits 100% the phone can lock, sleep or leave.
 - **Automatic cleanup.** When TV storage runs low, the videos watched longest ago are removed. Videos not watched for 24 hours are cleared (change `KEEP_HOURS` in `public/tv.html`).
@@ -71,7 +71,7 @@ Then open `https://your-site/tv` on the TV and scan the QR code with your phone.
 
 With a mouse: move it to show the controls, click the picture to play/pause, double-click for full screen, and drag the seek bar.
 
-**On the phone:** tap **Choose a video**, or paste a link and tap **Cast**. Tip: "Add to Home Screen" makes it feel like an app.
+**On the phone:** tap **Choose from phone**, or paste a link and tap **Cast to TV**. Tip: "Add to Home Screen" makes it feel like an app.
 
 ## What it can't do
 
@@ -117,7 +117,8 @@ public/            the app (this is what gets hosted)
   js/splash.js     opening logo animation, shared by both pages
   js/signal.js     pairing (Firebase or local) + WebRTC helpers
   config.js        your Firebase config (null = local mode)
-  vendor/          qrcode-generator, PeerJS (both MIT)
+  assets/          logo files and the shared colours and fonts (brand.css)
+  vendor/          qrcode-generator, PeerJS (both MIT), jsQR (Apache 2.0)
 server.js          local server: static files + pairing relay (+ classic mode)
 classic/           older server-based version, see docs/classic.md
 test/              server and end-to-end tests

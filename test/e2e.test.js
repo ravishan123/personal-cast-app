@@ -167,18 +167,54 @@ async function makeVideo(page, seconds) {
     await until(() => tv.evaluate(() => navigator.serviceWorker.controller !== null), 10000, 'service worker');
     ok('service worker is active on the TV');
 
-    await phone.type('#code', code); // connects as soon as 6 digits are typed
-    await until(() => phone.$eval('#status-text', (e) => e.textContent === 'TV connected'), 15000, 'phone connects');
-    await until(() => tv.$eval('#conn-text', (e) => /1 phone connected/.test(e.textContent)), 5000, 'TV sees phone');
+    const shows = (p, name, ms) => until(() => p.evaluate((n) => Array.from(document.querySelectorAll('[data-screen]'))
+      .filter((s) => !s.hidden).map((s) => s.getAttribute('data-screen')).join() === n, name), ms || 5000, 'phone screen ' + name);
+    await shows(phone, 'choose');
+    assert.ok(await phone.$eval('a.pick', (a) => /\/tv$/.test(a.href)), 'TV card opens /tv');
+    await phone.click('#choose-phone');
+    await shows(phone, 'home');
+    ok('first visit: the phone asks TV or phone, then offers to connect');
+
+    // Scan the TV's real QR code with a fake camera. Deleting BarcodeDetector tests the iPhone path (jsQR).
+    const qrSvg = await tv.$eval('#qr', (e) => e.innerHTML);
+    await phone.evaluate((svg) => {
+      delete window.BarcodeDetector;
+      window.__stopped = 0;
+      navigator.mediaDevices.getUserMedia = async () => {
+        const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+        const g = c.getContext('2d');
+        const img = new Image();
+        img.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', '<svg width="300" height="300" '));
+        await img.decode();
+        setInterval(() => { g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 480); g.drawImage(img, 170, 90, 300, 300); }, 50);
+        const stream = c.captureStream(20);
+        stream.getTracks().forEach((t) => { const stop = t.stop.bind(t); t.stop = () => { window.__stopped++; stop(); }; });
+        return stream;
+      };
+    }, qrSvg);
+    await phone.click('[data-screen=home] [data-go=scan]');
+    await until(() => phone.$eval('#status', (e) => /ok|live/.test(e.className)), 25000, 'scan connects');
+    await shows(phone, 'connected');
+    assert.strictEqual(await phone.evaluate(() => window.__stopped), 1, 'camera is switched off');
+    ok('scanning the TV\'s QR code in the app connects, and the camera turns off');
+    await phone.click('#change-code');
+    await shows(phone, 'home');
+    await phone.click('[data-screen=home] [data-go=code]');
+    await shows(phone, 'code');
+
+    await phone.type('#code input', code); // connects as soon as 6 digits are typed
+    await until(() => phone.$eval('#status', (e) => /ok|live/.test(e.className)), 15000, 'phone connects');
+    await until(() => tv.$eval('#idle-title', (e) => e.textContent === 'Phone connected'), 5000, 'TV sees phone');
     ok('phone and TV connected directly (WebRTC)');
 
     await phone.type('#url', BASE + '/cast/v/nothing');
     await phone.click('#cast');
     await until(() => tv.evaluate(() => document.getElementById('video').src.indexOf('/cast/v/nothing') !== -1), 5000, 'TV loads link');
     ok('a link cast from the phone reaches the TV');
-    await phone.click('#stop-btn');
+    await until(() => phone.$eval('#cast-error', (e) => !e.hidden && /Cannot play/.test(e.textContent)), 15000, 'error on phone');
+    await shows(phone, 'connected');
+    ok('a video the TV cannot play shows the reason on the phone');
     await until(() => tv.$eval('#idle', (e) => e.style.display !== 'none'), 5000, 'idle screen');
-    ok('Stop returns the TV to the pairing screen');
 
     await (await phone.$('#send-file')).uploadFile(file('A'), path.join(TMP, 'Film A.srt'));
     await until(() => tv.evaluate(() => { const v = document.getElementById('video'); return v.currentTime > 1 && !v.paused; }), 20000, 'TV plays');
@@ -195,6 +231,14 @@ async function makeVideo(page, seconds) {
     ok('play/pause from the phone works');
     await until(() => phone.$eval('#now-title', (e) => e.textContent === 'Film A'), 5000, 'now playing');
     ok('the phone shows what is playing');
+    await shows(phone, 'remote');
+    await until(() => phone.$eval('#thumb', (e) => !!e.querySelector('img')), 5000, 'thumbnail');
+    ok('the phone shows the remote with a picture of the video');
+    await phone.click('#back');
+    await shows(phone, 'connected');
+    await phone.click('#now-bar');
+    await shows(phone, 'remote');
+    ok('Back opens the video list and the "Now on the TV" bar returns to the remote');
 
     // Recorded WebM files have no duration until the browser has looked for the end.
     await tv.evaluate(() => new Promise((r) => {
@@ -228,7 +272,7 @@ async function makeVideo(page, seconds) {
     ok('controls and cursor hide again while playing');
 
     await phone.reload();
-    await until(() => phone.$eval('#status-text', (e) => e.textContent === 'TV connected'), 15000, 'reconnect');
+    await until(() => phone.$eval('#status', (e) => /ok|live/.test(e.className)), 15000, 'reconnect');
     assert.ok(await tv.evaluate(() => !document.getElementById('video').paused));
     await until(() => phone.$eval('#library', (e) => /Film A/.test(e.textContent)), 5000, 'library');
     ok('after a phone refresh the TV keeps playing and the phone reconnects');
@@ -250,7 +294,7 @@ async function makeVideo(page, seconds) {
     await phoneCtx.overridePermissions(BASE, []);
     await phone2.evaluateOnNewDocument(() => localStorage.removeItem('mycast.phone.room'));
     await phone2.goto(BASE + '/?code=' + code); // what scanning the TV's QR code opens
-    await until(() => phone2.$eval('#status-text', (e) => e.textContent === 'TV connected'), 15000, 'QR link connects');
+    await until(() => phone2.$eval('#status', (e) => /ok|live/.test(e.className)), 15000, 'QR link connects');
     ok('opening the QR code link connects the phone without typing');
     await until(() => phone2.$eval('#library', (e) => /Film A/.test(e.textContent)), 5000, 'library after TV reload');
     await phone2.evaluate(() => document.querySelector('#library li .row-btn').click());
@@ -259,7 +303,11 @@ async function makeVideo(page, seconds) {
 
     await (await phone2.$('#send-file')).uploadFile(file('B'));
     await until(() => phone2.$eval('#library', (e) => /Film B/.test(e.textContent) && !/received/.test(e.textContent)), 20000, 'B complete');
+    await shows(phone2, 'remote');
     await phone2.click('#stop-btn');
+    await until(() => tv.$eval('#idle', (e) => e.style.display !== 'none'), 5000, 'idle screen');
+    await shows(phone2, 'connected');
+    ok('Stop casting returns the TV and the phone to their connected screens');
     await wait(500);
     const est = await tv.evaluate(() => navigator.storage.estimate());
     await tv.evaluate((q) => { window.__quota = q; }, est.usage + 150 * 1024 * 1024 + Math.floor(vid.length * 0.5));
@@ -275,6 +323,22 @@ async function makeVideo(page, seconds) {
     });
     await until(() => phone2.$eval('#library', (e) => !/Film B/.test(e.textContent)), 5000, 'delete B');
     ok('deleting a video from the phone removes it from the TV');
+
+    await tv.close();
+    await phone2.evaluate(() => { // skip the 20 s wait for a TV that is gone
+      const real = Date.now; let skip = 0; Date.now = () => real() + skip; window.__skip = (ms) => { skip += ms; };
+    });
+    await until(() => phone2.$eval('#status-text', (e) => e.textContent === 'Reconnecting…'), 20000, 'reconnecting');
+    await phone2.evaluate(() => window.__skip(9000));
+    await shows(phone2, 'connecting');
+    await phone2.evaluate(() => window.__skip(20000));
+    await shows(phone2, 'error');
+    ok('TV gone: the phone shows reconnecting, connecting, then "Can\'t find your TV"');
+    await phone2.click('#retry');
+    await shows(phone2, 'connecting');
+    await phone2.click('#cancel');
+    await shows(phone2, 'home');
+    ok('Try again and Cancel work');
 
     const errors = logs.filter((l) => /PAGE ERROR|console\.error/.test(l) && !/Failed to load resource/.test(l));
     assert.deepStrictEqual(errors, [], 'no page errors');

@@ -26,6 +26,18 @@ The TV picks a random 6-digit room code (kept in `localStorage`, so it survives 
 
 `config.js` can force a mode (`signal: 'peerjs' | 'local'`) or point PeerJS at your own server (`peerjs: {host, port, path, key, secure}`).
 
+The phone can open the QR link with its camera app, or scan it inside MyCast (needs https). The scanner uses the browser's `BarcodeDetector`, or `vendor/jsQR.js` where that is missing (iPhones). It is loaded only when needed.
+
+## Phone screens
+
+`index.html` shows one `[data-screen]` section at a time, picked by `pickScreen()`:
+
+- **No TV chosen:** `choose` (first visit only), `home`, `scan` or `code`, set by the buttons.
+- **TV chosen, not connected:** `connecting` for up to 20 s, then `error`. It keeps trying in the background, and moves on by itself when the TV answers. A drop shorter than 8 s keeps the current screen and only shows "Reconnecting…".
+- **Connected:** `remote` while something is on the TV, otherwise `connected`.
+
+Both pages open with the logo animation in `js/splash.js`. Pairing starts behind it.
+
 ## Connection
 
 The phone makes the WebRTC offer, with two data channels:

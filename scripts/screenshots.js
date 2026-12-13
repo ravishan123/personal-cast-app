@@ -75,14 +75,16 @@ const BROWSERS = [
       localStorage.clear();
       localStorage.setItem('mycast.history', JSON.stringify(['https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://example.com/live/stream.m3u8']));
     });
+    await phone.evaluate(() => localStorage.setItem('mycast.phone.seen', '1'));
     await phone.reload();
     await splashDone(phone);
     await wait(900);
     await phone.screenshot({ path: path.join(OUT, 'phone-pair.png') });
 
     const code = (await tv.$eval('#code', (e) => e.textContent)).replace(' ', '');
-    await phone.type('#code', code);
-    await phone.waitForFunction(() => document.getElementById('status-text').textContent === 'TV connected', { timeout: 15000 });
+    await phone.click('[data-screen=home] [data-go=code]');
+    await phone.type('#code input', code);
+    await phone.waitForFunction(() => document.getElementById('status-text').textContent === 'Connected', { timeout: 15000 });
     await phone.type('#url', BASE + '/media/0/Big%20Sky.webm');
     await phone.click('#cast');
     await tv.waitForFunction(() => document.getElementById('video').currentTime > 3, { timeout: 15000 });
