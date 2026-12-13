@@ -114,6 +114,7 @@ public/            the app (this is what gets hosted)
   index.html       phone remote
   tv.html          TV receiver
   sw.js            service worker: plays stored videos with seeking
+  js/splash.js     opening logo animation, shared by both pages
   js/signal.js     pairing (Firebase or local) + WebRTC helpers
   config.js        your Firebase config (null = local mode)
   vendor/          qrcode-generator, PeerJS (both MIT)

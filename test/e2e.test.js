@@ -139,7 +139,13 @@ async function makeVideo(page, seconds) {
     await watch('tv', tv);
     await watch('phone', phone);
 
+    const splash = async (name, p) => {
+      assert.ok(await p.$eval('#splash svg', (e) => e.getBoundingClientRect().width > 150), name + ' splash is large');
+      await until(() => p.evaluate(() => !document.getElementById('splash')), 6000, name + ' splash ends');
+      ok('the ' + name + ' page opens with the animated logo, then shows the app');
+    };
     await phone.goto(BASE + '/');
+    await splash('phone', phone);
     const vid = await makeVideo(phone, 30);
     const file = (n) => path.join(TMP, 'Film ' + n + '.webm');
     ['A', 'B', 'C'].forEach((n) => fs.writeFileSync(file(n), vid));
@@ -153,6 +159,7 @@ async function makeVideo(page, seconds) {
     });
 
     await tv.goto(BASE + '/tv');
+    await splash('TV', tv);
     const code = await until(() => tv.$eval('#code', (e) => /^\d{3} \d{3}$/.test(e.textContent) && e.textContent.replace(' ', '')), 8000, 'TV code');
     ok('TV shows pairing code ' + code);
     assert.ok(await tv.$eval('#qr', (e) => !!e.querySelector('svg path, svg rect')));

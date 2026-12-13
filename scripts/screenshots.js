@@ -12,6 +12,7 @@ const OUT = path.join(ROOT, 'docs', 'images');
 const PORT = 47000 + Math.floor(Math.random() * 1000);
 const BASE = 'http://localhost:' + PORT;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mycast-shots-'));
+const splashDone = (p) => p.waitForFunction(() => !document.getElementById('splash'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const BROWSERS = [
   process.env.CHROME_PATH,
@@ -65,6 +66,7 @@ const BROWSERS = [
 
     await tv.goto(BASE + '/tv');
     await tv.waitForFunction(() => /^\d{3} \d{3}$/.test(document.getElementById('code').textContent));
+    await splashDone(tv);
     await tv.evaluate(() => { document.getElementById('hint').hidden = true; });
     await wait(1600); // let the entrance animations finish
     await tv.screenshot({ path: path.join(OUT, 'tv-pairing.png') });
@@ -74,6 +76,7 @@ const BROWSERS = [
       localStorage.setItem('mycast.history', JSON.stringify(['https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://example.com/live/stream.m3u8']));
     });
     await phone.reload();
+    await splashDone(phone);
     await wait(900);
     await phone.screenshot({ path: path.join(OUT, 'phone-pair.png') });
 

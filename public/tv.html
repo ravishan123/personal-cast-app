@@ -142,6 +142,7 @@
 </style>
 </head>
 <body>
+<script src="js/splash.js"></script>
 <video id="video" class="full" playsinline preload="auto"></video>
 <div id="yt" class="full"></div>
 <div id="surface" class="full"></div>
@@ -336,6 +337,7 @@
   }
 
   function hideIdle() {
+    if (window.endSplash) window.endSplash(); // a video is starting
     $('idle-error').textContent = '';
     if ($('idle').style.display === 'none') return;
     $('idle').classList.add('leaving'); // fades out over the video
