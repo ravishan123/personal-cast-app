@@ -47,6 +47,19 @@ The phone makes the WebRTC offer, with two data channels:
 
 In the mailbox modes, ICE is non-trickle (gather up to 3 s, then send one SDP). The offer carries a nonce so stale answers are ignored. STUN is `stun.l.google.com`; on the same LAN, host candidates connect directly.
 
+Keeping the connection stable:
+
+- Each browser tab has its own phone id, so two MyCast tabs on one phone don't replace each other.
+- Once connected, the pairing line is not needed. If it drops, it is rebuilt in the background and the phone-TV connection is left alone.
+- The TV only changes its code if another TV has held the same one for 90 s and no phone is connected.
+- A short Wi-Fi drop gets 10 s to recover before the phone reconnects.
+
+`npm run test:stability` checks these.
+
+## Sending photos
+
+The phone redraws each photo as a JPEG of at most 2560 px. This makes it small, turns HEIC into something the TV can show, and drops hidden data such as the GPS location. GIFs are sent unchanged. Photos use the same `offer-file` messages and storage as videos, plus `album` and `n` (position). The TV shows an album as a slideshow, where `seek` means previous or next. `delete-album` removes it. Photos are shown from a blob instead of the service worker, so they also work without https.
+
 ## Sending a video
 
 1. The phone sends `offer-file {id, name, size, mime, title, subtitleVtt, play}`. The `id` is a hash of name + size + lastModified, so picking the same file again resumes it.

@@ -19,6 +19,7 @@ Videos go straight over your Wi-Fi with WebRTC. No app, no account, no upload to
 - **Videos from your phone, no upload.** Pick a video and it starts playing on the TV within seconds while the rest streams over Wi-Fi, directly phone → TV.
 - **Lock your phone, keep watching.** The TV saves the video in its own browser storage. Once the send hits 100% the phone can lock, sleep or leave.
 - **Automatic cleanup.** When TV storage runs low, the videos watched longest ago are removed. Videos not watched for 24 hours are cleared (change `KEEP_HOURS` in `public/tv.html`).
+- **Photos too.** Share one photo, or several as a slideshow. They are resized for the TV, and hidden data such as your location is removed first.
 - **Links too.** YouTube, `.mp4`/`.webm` and HLS (`.m3u8`) links.
 - **Subtitles.** Select a `.srt` or `.vtt` file with the video (Sinhala and other scripts work).
 - **A real TV player.** YouTube-style controls appear when the mouse moves or a remote key is pressed, then hide again along with the cursor. Includes a seek bar with preview time, ±10 s, volume, subtitles toggle and full screen.
@@ -100,6 +101,7 @@ Details are in [docs/architecture.md](docs/architecture.md).
 ```bash
 npm start            # local server on :3000 (pairing via WebSocket, no Firebase needed)
 npm test             # server tests
+npm run test:stability   # checks that a connection stays up (two tabs, pairing server trouble)
 npm run test:e2e     # real-browser test: pairs a TV and a phone, sends videos, checks everything
 MYCAST_SIGNAL=peerjs npm run test:e2e   # the same, pairing through the public PeerJS server
 node scripts/screenshots.js   # regenerate docs/images

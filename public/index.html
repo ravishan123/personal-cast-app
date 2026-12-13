@@ -175,6 +175,10 @@
   #now[data-state=playing] .eq i:nth-child(3) { animation-duration: .68s; animation-delay: -.4s; }
   #now[data-state=playing] .eq i:nth-child(4) { animation-duration: .5s; animation-delay: -.1s; }
   #now[data-state=loading] .eq { animation: pulse 1.2s ease-in-out infinite; }
+  .photo-icon { display: none; position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; color: var(--accent); }
+  #now[data-kind=photo] .eq, #now[data-kind=photo] .not-photo, .thumb.has-img .photo-icon { display: none !important; }
+  #now[data-kind=photo] .photo-icon { display: block; }
+  #now[data-kind=photo] .thumb { padding-top: 75%; } #now[data-kind=photo] .thumb img { object-fit: contain; background: #05060A; }
   #now-title { font-size: 19px; line-height: 1.3; letter-spacing: -.3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .times { display: flex; justify-content: space-between; font: 500 13px var(--mono); color: var(--muted); }
   .transport { display: flex; align-items: center; justify-content: center; gap: 20px; }
@@ -240,6 +244,7 @@
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 8.5v4.5M12 16.5v.01"/><path d="M10.3 3.9L2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></symbol>
   <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M3 15h18M8 4v16M16 4v16"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3.5 17l5-4.5 3.5 3 4-4 5 5"/></symbol>
   <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l5 4v-13l-5 4z"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
 </svg>
@@ -337,8 +342,8 @@
   <button id="now-bar" class="now-bar" type="button" hidden><span class="row-text"><span class="row-sub">Now on the TV</span><span class="row-title" id="now-bar-title"></span></span><svg aria-hidden="true"><use href="#i-next"/></svg></button>
   <div id="cast-error" class="notice bad" role="alert" hidden></div>
   <div class="head" style="gap:6px;margin-top:8px">
-    <h1 tabindex="-1" style="font-size:28px">Cast a video</h1>
-    <p>Paste a link or pick a file from your phone.</p>
+    <h1 tabindex="-1" style="font-size:28px">Cast to your TV</h1>
+    <p>Paste a link, or pick a video or photos from your phone.</p>
   </div>
   <label><span class="field-label">Video link</span>
     <span class="field"><svg aria-hidden="true"><use href="#i-link"/></svg><input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link"></span></label>
@@ -346,6 +351,8 @@
     <button id="cast" class="btn btn-primary" type="button"><svg aria-hidden="true"><use href="#i-tv"/></svg>Cast to TV</button>
     <button id="pick-file" class="btn" type="button"><svg aria-hidden="true"><use href="#i-film"/></svg>Choose from phone</button>
     <input id="send-file" type="file" multiple accept="video/*,.mp4,.m4v,.webm,.mkv,.mov,.srt,.vtt" hidden>
+    <button id="pick-photos" class="btn" type="button"><svg aria-hidden="true"><use href="#i-photo"/></svg>Share photos</button>
+    <input id="send-photos" type="file" multiple accept="image/*" hidden>
     <p class="foot">For subtitles, select the .srt or .vtt file together with the video.</p>
   </div>
   <div id="pending" class="notice" hidden></div>
@@ -363,18 +370,18 @@
 </main>
 
 <section class="screen" data-screen="remote" id="now" hidden>
-  <div class="thumb" id="thumb"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+  <div class="thumb" id="thumb"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div><svg class="photo-icon" aria-hidden="true"><use href="#i-photo"/></svg></div>
   <h1 id="now-title" tabindex="-1"></h1>
-  <div>
+  <div class="not-photo">
     <input id="scrub" type="range" min="0" max="1" step="1" value="0" disabled aria-label="Position in the video">
     <div class="times"><span id="now-pos">0:00</span><span id="now-dur"></span></div>
   </div>
-  <div class="transport">
+  <div class="transport" id="transport">
     <button class="ibtn" type="button" data-msg='{"type":"seek","by":-10}' aria-label="Back 10 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.8-6.1M4 4v4.5h4.5"/><text x="12" y="15.2">10</text></svg></button>
     <button class="ibtn big" type="button" id="toggle" aria-label="Play"></button>
     <button class="ibtn" type="button" data-msg='{"type":"seek","by":10}' aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.8-6.1M20 4v4.5h-4.5"/><text x="12" y="15.2">10</text></svg></button>
   </div>
-  <div class="volume"><svg aria-hidden="true"><use href="#i-vol"/></svg><input id="volume" type="range" min="0" max="100" step="1" value="100" aria-label="TV volume"></div>
+  <div class="volume not-photo"><svg aria-hidden="true"><use href="#i-vol"/></svg><input id="volume" type="range" min="0" max="100" step="1" value="100" aria-label="TV volume"></div>
   <p id="remote-send" class="foot" hidden></p>
   <div class="grow"></div>
   <button class="btn btn-danger" type="button" id="stop-btn" data-msg='{"type":"stop"}'><svg aria-hidden="true"><use href="#i-stop"/></svg>Stop casting</button>
@@ -406,8 +413,20 @@
   };
 
   var flashTimer = null;
-  var phoneId = localStorage.getItem('mycast.phone.id') || window.MyCast.randomId(12);
-  localStorage.setItem('mycast.phone.id', phoneId);
+  // One id per tab. Tabs sharing an id would keep kicking each other off the TV. It survives a
+  // reload (so the TV replaces the old connection), but it is taken out of storage while the page
+  // is open, because browsers copy sessionStorage when a tab is duplicated.
+  var phoneId = sessionStorage.getItem('mycast.phone.id') || window.MyCast.randomId(12);
+  sessionStorage.removeItem('mycast.phone.id');
+  window.addEventListener('pagehide', function () {
+    sessionStorage.setItem('mycast.phone.id', phoneId);
+    closePeer(); // so the TV stops counting this phone right away
+  });
+  window.addEventListener('pageshow', function (e) {
+    sessionStorage.removeItem('mycast.phone.id');
+    if (e.persisted) connectPeer(); // back from the browser's page cache
+  });
+  localStorage.removeItem('mycast.phone.id'); // used by older versions
   var room = localStorage.getItem('mycast.phone.room') || '';
 
   var signal = null;
@@ -417,6 +436,7 @@
   var ctrl = null;
   var data = null;
   var connecting = false;
+  var attemptAt = 0;        // when the current attempt started
   var offerNonce = null;
   var reconnectTimer = null;
   var answerTimer = null;
@@ -579,7 +599,8 @@
       if (!isOpen(ctrl)) { text = 'Reconnecting…'; cls = ' warn busy'; }
       else if (screen === 'connected') { text = 'Connected'; cls = ' ok'; }
       else {
-        text = { loading: 'Loading on your TV…', paused: 'Paused on your TV', ended: 'Finished on your TV' }[lastStatus.state] || 'Casting to your TV';
+        text = { loading: 'Loading on your TV…', paused: 'Paused on your TV', ended: 'Finished on your TV' }[lastStatus.state] ||
+          (lastStatus.kind !== 'photo' ? 'Casting to your TV' : lastStatus.count > 1 ? 'Slideshow on your TV' : 'Photo on your TV');
         cls = lastStatus.state === 'loading' ? ' live busy' : ' live';
       }
     }
@@ -630,6 +651,7 @@
     setStatus();
     setText($('now-title'), st.title || '…');
     showThumb();
+    showPhotoControls(st);
     var d = Number(st.duration), t = Number(st.time) || 0;
     var hasTime = ['idle', 'error', 'left'].indexOf(st.state) === -1;
     $('now').setAttribute('data-state', st.state);
@@ -666,6 +688,22 @@
     if (b.getAttribute('aria-label') === want && b.firstChild) return;
     b.setAttribute('aria-label', want);
     b.innerHTML = playing ? ICON.pause : ICON.play;
+  }
+
+  // Photos: no seek bar or volume, and the skip buttons mean previous and next.
+  var skipHtml = null;
+  function showPhotoControls(st) {
+    var photo = st.kind === 'photo';
+    var kind = photo ? 'photo' : 'video';
+    $('transport').hidden = photo && !(st.count > 1);
+    if ($('now').getAttribute('data-kind') === kind) return;
+    $('now').setAttribute('data-kind', kind);
+    var b = document.querySelectorAll('#transport [data-msg]');
+    if (!skipHtml) skipHtml = [b[0].innerHTML, b[1].innerHTML];
+    b[0].innerHTML = photo ? '<svg aria-hidden="true"><use href="#i-back"/></svg>' : skipHtml[0];
+    b[1].innerHTML = photo ? '<svg aria-hidden="true"><use href="#i-next"/></svg>' : skipHtml[1];
+    b[0].setAttribute('aria-label', photo ? 'Previous photo' : 'Back 10 seconds');
+    b[1].setAttribute('aria-label', photo ? 'Next photo' : 'Forward 10 seconds');
   }
 
   // Picture on the remote: a frame of the file sent from this phone, or YouTube's thumbnail.
@@ -836,6 +874,12 @@
         setStatus();
         if (signalOnline) connectPeer();
       },
+      onMissing: function () { // the pairing server knows no TV with this code (yet): ask again soon
+        if (!peer || isOpen(ctrl)) return;
+        closePeer();
+        setStatus();
+        scheduleReconnect(3000);
+      },
       onMessage: function (msg, from) {
         if (from === 'tv' && msg && msg.kind === 'answer' && msg.n === offerNonce && peer) {
           peer.acceptAnswer(msg.sdp).catch(function () {});
@@ -870,6 +914,7 @@
     clearTimeout(reconnectTimer);
     closePeer();
     connecting = true;
+    attemptAt = Date.now();
     setStatus();
     var lost = false;
     var p;
@@ -893,7 +938,7 @@
           // Often recovers by itself (Wi-Fi blip); give it a moment.
           setTimeout(function () {
             if (peer === p && ['disconnected', 'failed'].indexOf(p.pc.iceConnectionState) !== -1) onLost();
-          }, 4000);
+          }, 10000);
         }
       }
     };
@@ -912,7 +957,7 @@
           setStatus();
           scheduleReconnect(3000);
         }
-      }, 10000);
+      }, 15000);
     }
     if (signal.direct) { // PeerJS: it dials the TV and sets up the connection itself
       try { p = peer = signal.dial(handlers); } catch (e) {
@@ -944,17 +989,17 @@
     setStatus();
     sendCtrl({ type: 'get-library' });
     // Resume any sends from before the connection dropped (e.g. the phone was locked).
-    offered.forEach(function (o) { offerToTv(o, false); });
+    offered.forEach(function (o) { offerToTv(o, false, true); });
     renderSends();
   }
 
-  function sendCtrl(msg) {
+  function sendCtrl(msg, quiet) {
     if (!isOpen(ctrl)) {
       flash(room ? 'Not connected to the TV yet' : 'Connect to the TV first');
       return false;
     }
     ctrl.send(JSON.stringify(msg));
-    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+    if (!quiet && navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
     return true;
   }
 
@@ -1050,11 +1095,11 @@
     return 'video/mp4';
   }
 
-  function offerToTv(o, play) {
+  function offerToTv(o, play, quiet) {
     return sendCtrl({
       type: 'offer-file', id: o.id, name: o.name, size: o.file.size, mime: o.mime,
-      title: o.title, subtitleVtt: o.subtitleVtt || undefined, play: play
-    });
+      title: o.title, subtitleVtt: o.subtitleVtt || undefined, play: play, album: o.album, n: o.n
+    }, quiet);
   }
 
   function startSend(fileList) {
@@ -1062,6 +1107,7 @@
     var video = list.filter(function (f) { return VIDEO_RE.test(f.name) || /^video\//.test(f.type); })[0];
     var sub = list.filter(function (f) { return SUB_RE.test(f.name); })[0];
     $('send-file').value = '';
+    if (!video && list.some(isImage)) { sendPhotos(list); return; }
     if (!video) { flash('Pick a video file'); return; }
     if (!isOpen(ctrl)) { flash(room ? 'Not connected to the TV yet' : 'Connect to the TV first'); return; }
     var name = VIDEO_RE.test(video.name) ? video.name : video.name + '.mp4';
@@ -1082,6 +1128,70 @@
       if (offerToTv(o, true)) flash('Sending to the TV…');
       makeThumb(o);
       renderSends();
+    });
+  }
+
+  // ---------- Photos ----------
+
+  var PHOTO_MAX = 2560;   // longest side in pixels: sharp on a TV, quick to send
+  var MAX_PHOTOS = 100;
+
+  function isImage(f) { return /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp)$/i.test(f.name); }
+
+  function drawPhoto(img, max) {
+    var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    var g = c.getContext('2d');
+    g.fillRect(0, 0, c.width, c.height); // black behind transparent pictures
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  // Re-encodes a photo as a TV-sized JPEG. This also turns iPhone HEIC photos into something the
+  // TV can show, and drops hidden data such as the GPS location. GIFs stay as they are (animation).
+  function preparePhoto(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var thumb = drawPhoto(img, 480).toDataURL('image/jpeg', .75);
+        if (file.type === 'image/gif') { resolve({ blob: file, mime: 'image/gif', thumb: thumb }); return; }
+        drawPhoto(img, PHOTO_MAX).toBlob(function (blob) {
+          if (blob) resolve({ blob: blob, mime: 'image/jpeg', thumb: thumb }); else reject(new Error('unreadable'));
+        }, 'image/jpeg', .88);
+      };
+      img.src = url;
+    });
+  }
+
+  // Photos picked together form one album: a slideshow on the TV.
+  function sendPhotos(fileList) {
+    var list = Array.prototype.slice.call(fileList).filter(isImage);
+    $('send-photos').value = '';
+    if (!list.length) { flash('Pick one or more photos'); return; }
+    if (!isOpen(ctrl)) { flash(room ? 'Not connected to the TV yet' : 'Connect to the TV first'); return; }
+    if (list.length > MAX_PHOTOS) { flash('Sending the first ' + MAX_PHOTOS + ' photos'); list = list.slice(0, MAX_PHOTOS); }
+    else flash(list.length === 1 ? 'Sending the photo…' : 'Sending ' + list.length + ' photos…');
+    var album = window.MyCast.randomId(10);
+    var sent = 0;
+    var failed = 0;
+    // One at a time: decoding many large photos at once can crash a phone browser.
+    list.reduce(function (before, file, n) {
+      return before.then(function () { return preparePhoto(file); }).then(function (ph) {
+        var name = file.name || 'Photo';
+        var id = window.MyCast.fileKey({ name: name, size: ph.blob.size, lastModified: file.lastModified });
+        var o = { id: id, h: null, file: ph.blob, name: name, title: stripExt(name), mime: ph.mime, thumb: ph.thumb, subtitleVtt: '', album: album, n: n };
+        offered.set(id, o);
+        if (!sent++) browsing = false;
+        if (isOpen(ctrl)) offerToTv(o, sent === 1, sent > 1); // otherwise offered again on reconnect
+        renderSends();
+      }).catch(function () { failed++; });
+    }, Promise.resolve()).then(function () {
+      if (failed) flash(failed === 1 ? 'One photo could not be read on this phone' : failed + ' photos could not be read on this phone');
     });
   }
 
@@ -1112,22 +1222,32 @@
   }
 
   function renderSends() {
-    sendRows.forEach(function (r, id) {
-      if (!offered.has(id)) { r.row.remove(); sendRows.delete(id); }
-    });
+    var groups = new Map(); // a video, or all photos of one album
     offered.forEach(function (o) {
-      var item = tvItem(o.id);
-      var pct = item ? Math.floor((item.received / item.size) * 100) : 0;
-      var done = !!(item && item.complete);
-      var r = sendRows.get(o.id);
-      if (!r) { r = createSendRow(); sendRows.set(o.id, r); }
-      r.row.className = 'send' + (done ? ' done' : '');
-      setText(r.title, o.title);
-      setText(r.pct, done ? '✓ 100%' : pct + '% of ' + formatSize(o.file.size));
-      r.fill.style.width = (done ? 100 : pct) + '%';
-      setText(r.note, done
+      var key = o.album || o.id;
+      var gr = groups.get(key) || { title: o.title, photos: 0, size: 0, got: 0, done: true };
+      var it = tvItem(o.id);
+      if (o.album && ++gr.photos > 1) gr.title = gr.photos + ' photos';
+      gr.size += o.file.size;
+      gr.got += it ? Math.min(it.received, it.size) : 0;
+      if (!it || !it.complete) gr.done = false;
+      groups.set(key, gr);
+    });
+    sendRows.forEach(function (r, key) {
+      if (!groups.has(key)) { r.row.remove(); sendRows.delete(key); }
+    });
+    groups.forEach(function (gr, key) {
+      var pct = Math.floor((gr.got / gr.size) * 100);
+      var r = sendRows.get(key);
+      if (!r) { r = createSendRow(); sendRows.set(key, r); }
+      r.row.className = 'send' + (gr.done ? ' done' : '');
+      setText(r.title, gr.title);
+      setText(r.pct, gr.done ? '✓ 100%' : pct + '% of ' + formatSize(gr.size));
+      r.fill.style.width = (gr.done ? 100 : pct) + '%';
+      setText(r.note, gr.done
         ? 'Saved on the TV. You can lock your phone now.'
         : !isOpen(ctrl) ? 'Paused. It continues when the TV is reachable again.'
+        : gr.photos ? 'Sending to the TV. Keep MyCast open until it is done.'
         : 'Playing on the TV while it sends. Keep MyCast open until it is done.');
     });
 
@@ -1135,16 +1255,19 @@
     var waiting = (tvLibrary.items || []).filter(function (it) { return !it.complete && !offered.has(it.id); });
     var pending = $('pending');
     pending.hidden = !waiting.length;
-    pending.textContent = waiting.map(function (it) {
+    var photos = waiting.filter(function (it) { return it.photo; }).length;
+    var parts = waiting.filter(function (it) { return !it.photo; }).map(function (it) {
       return '"' + it.title + '" is ' + Math.floor((it.received / it.size) * 100) + '% on the TV';
-    }).join(', ') + '. Choose the same video again to finish sending. The TV keeps playing.';
+    });
+    if (photos) parts.push(photos + (photos === 1 ? ' photo is' : ' photos are') + ' not finished');
+    pending.textContent = parts.join(', ') + '. Choose the same file again to finish sending.';
     // The remote covers the list above, so say there how the send is going.
     var current = lastStatus && lastStatus.fileId && offered.get(lastStatus.fileId);
-    var it = current && tvItem(current.id);
-    $('remote-send').hidden = !it;
-    if (it) {
-      setText($('remote-send'), it.complete ? 'Saved on the TV. You can lock your phone now.'
-        : 'Sending: ' + Math.floor((it.received / it.size) * 100) + '%. Keep MyCast open until it is done.');
+    var now = current && groups.get(current.album || current.id);
+    $('remote-send').hidden = !now;
+    if (now) {
+      setText($('remote-send'), now.done ? 'Saved on the TV. You can lock your phone now.'
+        : 'Sending: ' + Math.floor((now.got / now.size) * 100) + '%. Keep MyCast open until it is done.');
     }
     updateWakeLock();
   }
@@ -1168,26 +1291,51 @@
 
   // ---------- Videos saved on the TV ----------
 
+  // Photos of one album become a single row.
+  function libraryRows() {
+    var albums = new Map();
+    var rows = [];
+    (tvLibrary.items || []).forEach(function (it) {
+      var a = it.album && albums.get(it.album);
+      if (!a) {
+        a = { id: it.id, ids: [it.id], first: it, title: it.title, size: it.size, received: it.received, complete: it.complete,
+              hasSubtitle: it.hasSubtitle, photo: it.photo, album: it.album };
+        if (it.album) albums.set(it.album, a);
+        rows.push(a);
+        return;
+      }
+      a.ids.push(it.id);
+      if (it.n < a.first.n) a.first = it;
+      a.id = a.first.id;
+      a.size += it.size;
+      a.received += it.received;
+      a.complete = a.complete && it.complete;
+      a.title = a.ids.length + ' photos';
+    });
+    return rows;
+  }
+
   var shownVideos = new Set(); // already on screen: only new videos animate in
 
   function renderLibrary() {
     var list = $('library');
-    var items = tvLibrary.items || [];
+    var items = libraryRows();
     list.innerHTML = '';
     if (!items.length) {
-      list.appendChild(el('li', 'empty', isOpen(ctrl) ? 'No videos on the TV yet.' : 'Connect to see the TV\'s videos.'));
+      list.appendChild(el('li', 'empty', isOpen(ctrl) ? 'Nothing on the TV yet.' : 'Connect to see what is on the TV.'));
     }
     var playingId = lastStatus && lastStatus.fileId;
     var before = shownVideos;
-    shownVideos = new Set(items.map(function (it) { return it.id; }));
+    shownVideos = new Set(items.map(function (it) { return it.album || it.id; }));
     items.forEach(function (it) {
-      var li = el('li', before.has(it.id) ? '' : 'enter');
+      var li = el('li', before.has(it.album || it.id) ? '' : 'enter');
       var b = el('button', 'row-btn');
       b.type = 'button';
       var text = el('span', 'row-text');
       text.appendChild(el('span', 'row-title', it.title));
       var sub = el('span', 'row-sub');
-      if (it.id === playingId) sub.appendChild(el('span', 'badge live', 'ON TV'));
+      if (it.ids.indexOf(playingId) !== -1) sub.appendChild(el('span', 'badge live', 'ON TV'));
+      if (it.photo) sub.appendChild(el('span', 'badge', it.ids.length > 1 ? 'PHOTOS' : 'PHOTO'));
       if (it.hasSubtitle) sub.appendChild(el('span', 'badge', 'CC'));
       sub.appendChild(document.createTextNode(formatSize(it.size) +
         (it.complete ? '' : ' · ' + Math.floor((it.received / it.size) * 100) + '% received')));
@@ -1204,8 +1352,9 @@
       del.setAttribute('aria-label', 'Delete ' + it.title);
       del.addEventListener('click', function () {
         if (confirm('Delete "' + it.title + '" from the TV?')) {
-          offered.delete(it.id);
-          sendCtrl({ type: 'delete-file', id: it.id });
+          it.ids.forEach(function (id) { offered.delete(id); });
+          sendCtrl(it.album ? { type: 'delete-album', album: it.album } : { type: 'delete-file', id: it.id });
+          renderSends();
         }
       });
       li.appendChild(del);
@@ -1213,8 +1362,8 @@
     });
     $('storage').textContent = tvLibrary.quota
       ? formatSize(tvLibrary.usage) + ' of ' + formatSize(tvLibrary.quota) +
-        ' used. When space runs out, the videos watched longest ago are removed automatically, and videos not watched for ' +
-        keepText() + ' are cleared.'
+        ' used. When space runs out, the oldest ones are removed automatically, and anything not watched for ' +
+        keepText() + ' is cleared.'
       : '';
   }
 
@@ -1405,6 +1554,11 @@
     if (this.files && this.files.length) startSend(this.files);
   });
 
+  $('pick-photos').addEventListener('click', function () { $('send-photos').click(); });
+  $('send-photos').addEventListener('change', function () {
+    if (this.files && this.files.length) sendPhotos(this.files);
+  });
+
   $('clear-history').addEventListener('click', function () {
     try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
     renderHistory();
@@ -1425,7 +1579,11 @@
     if (document.visibilityState !== 'visible') { stopScan(); return; } // camera off in the background
     if (screen === 'scan') startScan();
     updateWakeLock();
-    if (room && !isOpen(ctrl)) { waitingSince = Date.now(); connecting = false; connectPeer(); }
+    if (room && !isOpen(ctrl)) { 
+      waitingSince = Date.now();
+      if (Date.now() - attemptAt > 5000) connecting = false; // a fresh attempt may be about to succeed
+      connectPeer();
+    }
   });
   window.addEventListener('beforeunload', function (e) {
     var unfinished = false;
