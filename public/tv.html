@@ -20,6 +20,10 @@
   #video { display: none; background: #000; object-fit: contain; }
   video::cue { font-size: 4.2vh; line-height: 1.35; color: #fff; background: rgba(0,0,0,.62);
     font-family: "Noto Sans Sinhala", "Iskoola Pota", var(--font); }
+  #photo { display: none; background: #000; }
+  #photo img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; animation: fade-in .7s ease; }
+  /* Photos have no seek bar or sound; a single one has nothing to skip to. */
+  body.photo .seek-row, body.photo #c-mute, body.photo #c-vol, body.one-photo #c-play, body.one-photo #c-back, body.one-photo #c-fwd { display: none; }
   #yt { display: none; background: #000; }
   #yt iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
 
@@ -162,6 +166,7 @@
 <script src="js/splash.js"></script>
 <video id="video" class="full" playsinline preload="auto"></video>
 <div id="yt" class="full"></div>
+<div id="photo" class="full"></div>
 <div id="surface" class="full"></div>
 
 <div id="idle" class="full">
@@ -250,7 +255,9 @@
     vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
     mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12l-8.5-6zM21 6v12l-8.5-6z"/></svg>',
-    fwd: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg>'
+    fwd: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>'
   };
 
   var state = {
@@ -426,10 +433,13 @@
     renderChrome();
   }
 
+  function isPhoto(p) { return !!p && p.kind === 'photo'; }
+
   function hideChromeIfIdle() {
     var p = state.player;
     var st = p ? p.status().state : 'idle';
-    if (p && (st === 'paused' || st === 'ended' || seekDrag !== null || overControls)) {
+    var held = (st === 'paused' || st === 'ended') && !isPhoto(p); // a photo stays clean even when the slideshow is paused
+    if (p && (held || seekDrag !== null || overControls)) {
       chromeTimer = setTimeout(hideChromeIfIdle, 1000);
       return;
     }
@@ -457,9 +467,16 @@
     el.innerHTML = html;
   }
 
+  var skipIcons = null; // the 10-second icons from the page
+
   function renderChrome() {
     var p = state.player;
+    document.body.classList.toggle('photo', isPhoto(p));
+    document.body.classList.toggle('one-photo', isPhoto(p) && p.count() < 2);
     if (!p) { $('chrome').className = 'full'; $('spinner').hidden = true; return; }
+    if (!skipIcons) skipIcons = { back: $('c-back').innerHTML, fwd: $('c-fwd').innerHTML };
+    setIcon($('c-back'), isPhoto(p) ? ICON.prev : skipIcons.back, isPhoto(p) ? 'Previous photo' : 'Back 10 seconds');
+    setIcon($('c-fwd'), isPhoto(p) ? ICON.next : skipIcons.fwd, isPhoto(p) ? 'Next photo' : 'Forward 10 seconds');
     var st = p.status();
     var d = st.duration;
     var live = !isFinite(d) || d <= 0;
@@ -484,7 +501,7 @@
     $('c-cc').hidden = !hasSubs;
     $('c-cc').className = 'cbtn' + (hasSubs && p.subsOn() ? ' on' : '');
     $('spinner').hidden = st.state !== 'loading';
-    if (st.state === 'paused' || st.state === 'ended') {
+    if ((st.state === 'paused' || st.state === 'ended') && !isPhoto(p)) {
       $('chrome').className = 'full show';
     }
   }
@@ -503,7 +520,7 @@
 
   function togglePlay() {
     var p = state.player;
-    if (!p) return;
+    if (!p || (isPhoto(p) && p.count() < 2)) return;
     var st = p.status().state;
     if (st === 'playing' || st === 'loading') { p.pause(); flashCenter(ICON.pause); }
     else { p.play(); flashCenter(ICON.play); }
@@ -513,9 +530,10 @@
 
   function seekBy(by) {
     var p = state.player;
-    if (!p) return;
+    if (!p || (isPhoto(p) && p.count() < 2)) return;
     p.seekBy(by);
-    if (by < 0) flashCenter(ICON.back, 'back'); else flashCenter(ICON.fwd, 'fwd');
+    if (isPhoto(p)) flashCenter(by < 0 ? ICON.prev : ICON.next, by < 0 ? 'back' : 'fwd');
+    else if (by < 0) flashCenter(ICON.back, 'back'); else flashCenter(ICON.fwd, 'fwd');
     showChrome();
   }
 
@@ -939,6 +957,118 @@
   }
 
 
+  // ---------- Photos ----------
+  // Photos arrive and are stored like videos. Ones picked together share an `album` and play as a
+  // slideshow. They are shown from a blob, not the service worker, so they also work without https.
+
+  var SLIDE_MS = 6000;
+
+  function albumOf(f) {
+    if (!f.album) return [f];
+    return Array.from(files.values()).filter(function (x) { return x.album === f.album; })
+      .sort(function (a, b) { return a.n - b.n; });
+  }
+
+  function createPhotoPlayer(first, token) {
+    var box = $('photo');
+    var current = first;
+    var shown = false;     // is `current` on screen yet?
+    var auto = true;
+    var slideTimer = null;
+    var seq = 0;
+    var urls = [];
+    box.style.display = 'block';
+
+    function plan() {
+      clearTimeout(slideTimer);
+      slideTimer = setTimeout(function () {
+        if (token !== state.token) return;
+        // Wait for a photo that is still arriving instead of showing a spinner.
+        var next = neighbour(1);
+        if (auto && shown && next !== current && next.complete) show(next); else plan();
+      }, SLIDE_MS);
+    }
+
+    function neighbour(by) {
+      var list = albumOf(current);
+      var i = list.indexOf(current);
+      return list[(i + by + list.length) % list.length] || current;
+    }
+
+    function show(f) {
+      var mine = ++seq;
+      current = f;
+      shown = false;
+      p.fileId = f.id;
+      f.lastUsed = Date.now();
+      markDirty(f);
+      plan();
+      renderChrome();
+      sendStatus();
+      readRange(f, 0, f.size).then(function (buf) {
+        if (token !== state.token || mine !== seq) return;
+        if (!buf) throw new Error('missing');
+        var url = URL.createObjectURL(new Blob([buf], { type: f.mime }));
+        urls.push(url);
+        var img = new Image();
+        img.alt = '';
+        img.onload = function () {
+          if (token !== state.token || mine !== seq) return;
+          var old = Array.from(box.children);
+          box.appendChild(img); // fades in over the previous one
+          setTimeout(function () {
+            old.forEach(function (o) { o.remove(); if (urls.indexOf(o.src) !== -1) { URL.revokeObjectURL(o.src); urls.splice(urls.indexOf(o.src), 1); } });
+          }, 800);
+          shown = true;
+          plan();
+          renderChrome();
+          sendStatus();
+        };
+        img.onerror = function () { if (mine === seq) broken(); };
+        img.src = url;
+      }).catch(function () { if (token === state.token && mine === seq) broken(); });
+    }
+
+    function broken() { reportError('Cannot show this photo.'); }
+
+    var p = {
+      kind: 'photo',
+      count: function () { return albumOf(current).length; },
+      show: show,
+      play: function () { auto = true; plan(); },
+      pause: function () { auto = false; },
+      seekBy: function (by) { var f = neighbour(by < 0 ? -1 : 1); if (f !== current) show(f); },
+      seekTo: function () {},
+      setVolume: function () {},
+      status: function () {
+        var list = albumOf(current);
+        return {
+          state: !shown ? 'loading' : auto ? 'playing' : 'paused',
+          title: list.length > 1 ? 'Photo ' + (list.indexOf(current) + 1) + ' of ' + list.length : current.title,
+          time: 0, duration: 0
+        };
+      },
+      destroy: function () {
+        clearTimeout(slideTimer);
+        urls.forEach(function (u) { URL.revokeObjectURL(u); });
+        box.innerHTML = '';
+        box.style.display = 'none';
+      }
+    };
+    return p;
+  }
+
+  function loadPhoto(f) {
+    var now = state.player;
+    if (isPhoto(now) && f.album && files.get(now.fileId) && files.get(now.fileId).album === f.album) { now.show(f); return; }
+    cleanup();
+    var token = ++state.token;
+    hideIdle();
+    state.player = createPhotoPlayer(f, token);
+    state.player.show(f);
+    bumpOverlay(4000);
+  }
+
   // ---------- Keyboard and TV remote ----------
 
   document.addEventListener('keydown', function (e) {
@@ -1031,7 +1161,8 @@
     return {
       type: 'status', state: st.state, title: st.title, time: st.time,
       duration: isFinite(st.duration) ? st.duration : -1, volume: state.volume,
-      url: state.player.url, fileId: state.player.fileId
+      url: state.player.url, fileId: state.player.fileId,
+      kind: state.player.kind, count: isPhoto(state.player) ? state.player.count() : undefined
     };
   }
 
@@ -1084,7 +1215,7 @@
     return {
       id: f.id, name: f.name, title: f.title, size: f.size, mime: f.mime, chunks: f.chunks,
       have: f.have, received: f.received, complete: f.complete, addedAt: f.addedAt,
-      lastUsed: f.lastUsed, subtitleVtt: f.subtitleVtt || ''
+      lastUsed: f.lastUsed, subtitleVtt: f.subtitleVtt || '', album: f.album || '', n: f.n || 0
     };
   }
 
@@ -1137,7 +1268,7 @@
     f.deleted = true;
     f.mem.clear();
     pendingWrites = pendingWrites.filter(function (w) { return w.f !== f; });
-    f.waiters && f.waiters.forEach(function (w) { w.resolve(false); });
+    readWaiters.forEach(function (w, key) { if (w.f === f) { readWaiters.delete(key); w.resolve(false); } });
     var tx = db.transaction(['files', 'chunks'], 'readwrite');
     tx.objectStore('files').delete(f.id);
     tx.objectStore('chunks').delete(IDBKeyRange.bound([f.id, 0], [f.id, Number.MAX_SAFE_INTEGER]));
@@ -1281,8 +1412,15 @@
     return out;
   }
 
+  function isUrgent(f) {
+    var yes = false;
+    readWaiters.forEach(function (w) { if (w.f === f) yes = true; });
+    return yes;
+  }
+
   function pump(f) {
     if (f.complete || f.deleted || !f.provider) return;
+    if (f.album && !isUrgent(f) && albumOf(f).some(function (x) { return x.n < f.n && !x.complete && x.provider; })) return; // photos one by one
     var s = sessions.get(f.provider);
     if (!s || !isOpen(s.ctrl)) return;
     var now = Date.now();
@@ -1323,7 +1461,8 @@
       pendingWrites.push({ f: f, i: i, data: data });
       if (f.received === f.chunks) {
         f.complete = true;
-        toast('"' + f.title + '" fully received. The phone is no longer needed.', 5000);
+        if (f.album) albumOf(f).forEach(pump); // the next photo's turn
+        else toast('"' + f.title + '" fully received. The phone is no longer needed.', 5000);
       }
       markDirty(f);
       wakeWaiters(f);
@@ -1338,11 +1477,11 @@
     if (!/^[a-z0-9]{8,40}$/.test(id) || !Number.isSafeInteger(size) || size <= 0) return;
     var existing = files.get(id);
     var ready = existing ? Promise.resolve(existing) : makeRoom(size, null).then(function (ok) {
-      if (!ok) throw new Error('Not enough space on the TV for this video, even after removing old ones.');
+      if (!ok) throw new Error('Not enough space on the TV for this, even after removing old videos.');
       var chunks = Math.ceil(size / CHUNK);
       var f = attachRuntime({
         id: id, name: String(m.name || 'video').slice(0, 200), title: String(m.title || m.name || 'Video').slice(0, 200),
-        size: size, mime: /^video\/[\w.+-]+$/.test(m.mime) ? m.mime : 'video/mp4', chunks: chunks,
+        size: size, mime: /^(video\/[\w.+-]+|image\/(jpeg|gif))$/.test(m.mime) ? m.mime : 'video/mp4', chunks: chunks,
         have: new Uint8Array(chunks), received: 0, complete: false, addedAt: Date.now(), lastUsed: Date.now(),
         subtitleVtt: typeof m.subtitleVtt === 'string' ? m.subtitleVtt : ''
       });
@@ -1356,6 +1495,7 @@
         f.subtitleVtt = m.subtitleVtt;
         markDirty(f);
       }
+      if (/^[a-z0-9]{6,20}$/.test(m.album)) { f.album = m.album; f.n = m.n >>> 0; markDirty(f); }
       f.provider = s.id;
       f.outstanding.clear();
       f.scanOffset = 0;
@@ -1372,6 +1512,7 @@
   function playFile(f) {
     // Picked again after a phone refresh: don't restart a video that is already on screen.
     if (state.player && state.player.fileId === f.id && ['error', 'ended'].indexOf(state.player.status().state) === -1) return;
+    if (/^image\//.test(f.mime)) { loadPhoto(f); return; }
     f.lastUsed = Date.now();
     markDirty(f);
     swReady.then(function (scope) {
@@ -1394,7 +1535,8 @@
     var items = Array.from(files.values()).sort(function (a, b) { return b.lastUsed - a.lastUsed; }).map(function (f) {
       return {
         id: f.id, title: f.title, name: f.name, size: f.size, received: Math.min(f.size, f.received * CHUNK),
-        complete: f.complete, lastUsed: f.lastUsed, hasSubtitle: !!f.subtitleVtt
+        complete: f.complete, lastUsed: f.lastUsed, hasSubtitle: !!f.subtitleVtt,
+        photo: /^image\//.test(f.mime), album: f.album || undefined, n: f.n
       };
     });
     return storageEstimate().then(function (est) {
@@ -1411,7 +1553,7 @@
       if (!msg.quota) return;
       $('storage-fill').style.width = Math.min(100, msg.usage / msg.quota * 100) + '%';
       $('storage-line').textContent = formatSize(msg.usage) + ' of ' + formatSize(msg.quota) + ' used · ' +
-        msg.items.length + (msg.items.length === 1 ? ' video' : ' videos');
+        msg.items.length + (msg.items.length === 1 ? ' item' : ' items');
     });
   }
 
@@ -1584,6 +1726,12 @@
         deleteFile(del);
         break;
       }
+      case 'delete-album': {
+        var members = Array.from(files.values()).filter(function (x) { return x.album && x.album === m.album; });
+        if (p && members.some(function (x) { return x.id === p.fileId; })) stop();
+        members.forEach(deleteFile);
+        break;
+      }
       case 'get-library': sendLibrary(s); break;
     }
     sendStatus();
@@ -1633,6 +1781,7 @@
       onState: function (st) { state.signalOnline = st === 'online'; state.noServer = st === 'no-server'; updateConn(); },
       onMessage: function (msg, from) { if (msg && msg.kind === 'offer') onOffer(from, msg); },
       onDial: function (from, accept) { startSession(from, accept); },
+      inUse: function () { return Array.from(sessions.values()).some(function (s) { return isOpen(s.ctrl); }); },
       onIdTaken: function () {
         // Another TV is using this code: pick a new one.
         localStorage.removeItem('mycast.tv.room');
@@ -1659,8 +1808,8 @@
       if (!stallToastShown && Date.now() - stalledSince > 6000) {
         stallToastShown = true;
         toast(f.provider
-          ? 'Receiving the video from your phone…'
-          : 'Waiting for the rest of the video. Unlock your phone and open MyCast; it continues automatically.', 8000);
+          ? 'Receiving from your phone…'
+          : 'Waiting for the rest. Unlock your phone and open MyCast; it continues automatically.', 8000);
       }
     } else {
       stalledSince = 0;
@@ -1675,7 +1824,7 @@
   showCursor();
 
   if (!window.isSecureContext) {
-    showIdle('This page is not on https://, so videos sent from the phone cannot play here. Links and YouTube still work.');
+    showIdle('This page is not on https://, so videos sent from the phone cannot play here. Photos, links and YouTube still work.');
   }
 
   openDb().then(function (d) {

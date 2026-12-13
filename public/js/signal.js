@@ -146,23 +146,37 @@
       var closed = false;
       var peer = null;
       var timer = null;
-      var taken = 0;
+      var takenSince = 0;
 
+      // PeerJS closes a connection when its own pairing line has trouble, even though the phone and
+      // TV no longer need that line. So a working connection ignores PeerJS: only we (close below)
+      // or the connection itself failing can end it.
       function wrap(conn, h) {
         var pc = conn.peerConnection;
+        var closeConn = conn.close.bind(conn);
+        conn.close = function () {
+          if (['connected', 'completed', 'disconnected'].indexOf(pc.iceConnectionState) === -1) closeConn();
+        };
         h.onChannel(pc.createDataChannel('ctrl', { negotiated: true, id: 10 }));
         h.onChannel(pc.createDataChannel('data', { negotiated: true, id: 11 }));
         pc.addEventListener('iceconnectionstatechange', function () { h.onState(pc.iceConnectionState); });
         conn.on('close', function () { h.onState('closed'); });
         return {
           pc: pc,
-          close: function () { try { conn.close(); } catch (e) {} try { pc.close(); } catch (e) {} }
+          close: function () { try { closeConn(); } catch (e) {} try { pc.close(); } catch (e) {} }
         };
       }
 
-      function later(fn, ms) {
+      // Get the pairing line back. PeerJS can report one problem as several events, so there is
+      // one timer, and what to do is decided when it fires.
+      function recover(ms) {
         clearTimeout(timer);
-        timer = setTimeout(function () { if (!closed) fn(); }, ms);
+        timer = setTimeout(function () {
+          if (closed) return;
+          if (peer.destroyed) start();
+          else if (peer.disconnected) { try { peer.reconnect(); } catch (e) { peer.destroy(); start(); } }
+          else if (!peer.open) recover(5000); // still trying
+        }, ms);
       }
 
       function start() {
@@ -171,24 +185,33 @@
         var options = { config: { iceServers: ICE_SERVERS }, debug: 0 };
         if (server && typeof server === 'object') Object.keys(server).forEach(function (k) { options[k] = server[k]; });
         var p = peer = new window.Peer(myId, options);
-        p.on('open', function () { if (p === peer) { taken = 0; opts.onState('online'); } });
+        p.on('open', function () { if (p === peer) { takenSince = 0; opts.onState('online'); } });
         p.on('disconnected', function () {
-          if (p !== peer || closed || p.destroyed) return;
+          if (p !== peer || closed) return;
           opts.onState('offline');
-          later(function () { if (p === peer && !p.destroyed) p.reconnect(); }, 2000);
+          recover(takenSince ? 5000 : 2000);
         });
         p.on('error', function (err) {
-          if (p !== peer) return;
+          if (p !== peer || closed) return;
           var type = err && err.type;
-          if (type === 'peer-unavailable') return; // the TV is not online yet; the phone retries
+          // About one phone-TV connection, not our line to the server.
+          if (type === 'peer-unavailable') { if (opts.onMissing) opts.onMissing(); return; }
+          if (type === 'webrtc') return;
           if (type === 'unavailable-id') {
-            // Our id is still registered: an old tab, or the server has not noticed a reload yet
-            // (it can take up to a minute). Another TV may also be using this code.
-            taken++;
-            if (opts.role === 'tv' && taken >= 15 && opts.onIdTaken) { closed = true; p.destroy(); opts.onIdTaken(); return; }
+            // Our id is still registered: an old tab, or the server has not noticed a reload or a
+            // dropped line yet (up to a minute). If it lasts, another TV is using this code. Never
+            // change the code while a phone is connected: it could not find this TV again.
+            if (!takenSince) takenSince = Date.now();
+            if (opts.role === 'tv' && Date.now() - takenSince > 90000 && opts.onIdTaken && !(opts.inUse && opts.inUse())) {
+              closed = true;
+              clearTimeout(timer);
+              p.destroy();
+              opts.onIdTaken();
+              return;
+            }
           }
           opts.onState('offline');
-          later(function () { if (p === peer) { p.destroy(); start(); } }, type === 'unavailable-id' ? 5000 : 3000);
+          recover(type === 'unavailable-id' ? 5000 : 3000);
         });
         p.on('connection', function (conn) {
           var phone = conn.metadata && conn.metadata.phone;
@@ -204,7 +227,8 @@
       return {
         direct: true,
         dial: function (h) {
-          var conn = peer && !peer.disconnected && peer.connect(tvId, {
+          // PeerJS loses a call made before its line is open. onState('online') tells us when to dial.
+          var conn = peer && peer.open && peer.connect(tvId, {
             label: 'mycast', serialization: 'raw', reliable: true, metadata: { phone: opts.id }
           });
           if (!conn) throw new Error('not connected to the pairing server');

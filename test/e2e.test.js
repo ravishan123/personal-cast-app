@@ -296,6 +296,7 @@ async function makeVideo(page, seconds) {
     await phone2.goto(BASE + '/?code=' + code); // what scanning the TV's QR code opens
     await until(() => phone2.$eval('#status', (e) => /ok|live/.test(e.className)), 15000, 'QR link connects');
     ok('opening the QR code link connects the phone without typing');
+    await until(() => phone2.evaluate(() => !document.getElementById('splash')), 6000, 'splash ends'); // a tap would only skip it
     await until(() => phone2.$eval('#library', (e) => /Film A/.test(e.textContent)), 5000, 'library after TV reload');
     await phone2.evaluate(() => document.querySelector('#library li .row-btn').click());
     await until(() => tv.evaluate(() => document.getElementById('video').currentTime > 1), 10000, 'replay');
@@ -323,6 +324,58 @@ async function makeVideo(page, seconds) {
     });
     await until(() => phone2.$eval('#library', (e) => !/Film B/.test(e.textContent)), 5000, 'delete B');
     ok('deleting a video from the phone removes it from the TV');
+
+    // Photos: a large one, a portrait one and a file that is not really a picture.
+    const photo = async (name, w, h, colour) => {
+      const b64 = await phone2.evaluate((w, h, colour) => {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const g = c.getContext('2d'); g.fillStyle = colour; g.fillRect(0, 0, w, h);
+        return c.toDataURL('image/jpeg', .9).split(',')[1];
+      }, w, h, colour);
+      let buf = Buffer.from(b64, 'base64');
+      // Hidden data (EXIF) like a phone camera adds, to check that it never leaves the phone.
+      const exif = Buffer.from('Exif\0\0SECRET-GPS-LOCATION');
+      buf = Buffer.concat([buf.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, exif.length + 2]), exif, buf.subarray(2)]);
+      fs.writeFileSync(path.join(TMP, name), buf);
+      return path.join(TMP, name);
+    };
+    const p1 = await photo('IMG_1.jpg', 4000, 3000, '#c03030');
+    const p2 = await photo('IMG_2.jpg', 900, 1600, '#3030c0');
+    const bad = path.join(TMP, 'broken.jpg');
+    fs.writeFileSync(bad, 'not a picture');
+    const onTv = () => tv.evaluate(() => { const i = document.querySelector('#photo img:last-child'); return i ? i.naturalWidth + 'x' + i.naturalHeight : ''; });
+    const title = (t) => until(() => phone2.$eval('#now-title', (e, t) => e.textContent === t, t), 8000, 'phone title ' + t);
+    await shows(phone2, 'remote'); // Film C is still playing
+    await phone2.click('#back');
+    await shows(phone2, 'connected');
+    await (await phone2.$('#send-photos')).uploadFile(p1, p2, bad);
+    await until(async () => (await onTv()) === '2560x1920', 15000, 'first photo on the TV');
+    await shows(phone2, 'remote');
+    await title('Photo 1 of 2');
+    ok('photos from the phone show on the TV, resized, and an unreadable file is skipped');
+    const leaked = await tv.evaluate(async () => {
+      const t = await (await fetch(document.querySelector('#photo img:last-child').src)).text();
+      return t.indexOf('SECRET-GPS') !== -1;
+    });
+    assert.strictEqual(leaked, false, 'photo metadata must be removed');
+    ok('hidden photo data (GPS location) is removed before sending');
+    await phone2.click('#toggle');
+    await until(() => phone2.$eval('#status-text', (e) => e.textContent === 'Paused on your TV'), 5000, 'slideshow paused');
+    await phone2.click('#transport [aria-label="Next photo"]');
+    await until(async () => (await onTv()) === '900x1600', 8000, 'next photo');
+    await title('Photo 2 of 2');
+    await phone2.click('#transport [aria-label="Previous photo"]');
+    await until(async () => (await onTv()) === '2560x1920', 8000, 'previous photo');
+    ok('previous, next and pause work for photos');
+    await phone2.click('#toggle');
+    await until(async () => (await onTv()) === '900x1600', 12000, 'slideshow moves on');
+    ok('the slideshow moves to the next photo by itself');
+    await phone2.click('#back');
+    await until(() => phone2.$eval('#library', (e) => /2 photos/.test(e.textContent)), 5000, 'album row');
+    await phone2.evaluate(() => Array.from(document.querySelectorAll('#library li')).find((x) => /2 photos/.test(x.textContent)).querySelector('.lib-del').click());
+    await until(() => tv.evaluate(() => document.getElementById('idle').style.display !== 'none' && !document.querySelector('#photo img')), 5000, 'photos gone');
+    await until(() => phone2.$eval('#library', (e) => !/photos/.test(e.textContent)), 5000, 'album deleted');
+    ok('deleting the album stops the slideshow and removes the photos');
 
     await tv.close();
     await phone2.evaluate(() => { // skip the 20 s wait for a TV that is gone
