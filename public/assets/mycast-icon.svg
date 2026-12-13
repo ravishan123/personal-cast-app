@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="MyCast">
+<rect class="scr" pathLength="1" x="12" y="22" width="96" height="68" rx="16" stroke="#F2F4FB" stroke-width="6"/>
+<path class="std" pathLength="1" d="M45 104H75" stroke="#F2F4FB" stroke-width="6"/>
+<path class="a a3" d="M30 36A38 38 0 0 1 68 74" stroke="#7C8CFF" stroke-width="5.5"/>
+<path class="a a2" d="M30 48A26 26 0 0 1 56 74" stroke="#7C8CFF" stroke-width="5.5"/>
+<path class="a a1" d="M30 60A14 14 0 0 1 44 74" stroke="#7C8CFF" stroke-width="5.5"/>
+<circle class="dot" cx="30" cy="74" r="5.5" fill="#7C8CFF" stroke="none"/>
+</svg>

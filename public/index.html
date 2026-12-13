@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#090B12">
+<meta name="color-scheme" content="dark">
 <meta name="description" content="Cast videos from your phone to any TV browser. Videos go straight over your Wi-Fi.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,301 +15,370 @@
 <link id="manifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22MyCast%22%2C%22display%22%3A%22standalone%22%7D">
 <link id="touch-icon" rel="apple-touch-icon" href="">
 <link id="favicon" rel="icon" href="">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- media="print" until loaded: without internet (npm start on a LAN) the page must not wait for Google Fonts. -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&amp;family=Sora:wght@300;400;600;700&amp;display=swap">
+<link rel="stylesheet" href="assets/brand.css">
 <style>
-  :root {
-    --bg: #000; --card: #1c1c1e; --fill: #2c2c2e; --fill2: #3a3a3c;
-    --label: #fff; --label2: rgba(235,235,245,.6); --label3: rgba(235,235,245,.3);
-    --sep: rgba(84,84,88,.55); --accent: #0a84ff; --accent-press: #0060df;
-    --red: #ff453a; --green: #30d158; --orange: #ff9f0a;
-    --radius: 18px;
-    --spring: cubic-bezier(.34,1.56,.64,1); --ease: cubic-bezier(.22,.8,.3,1);
-    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans Sinhala", "Helvetica Neue", Arial, sans-serif;
-  }
-  @media (prefers-color-scheme: light) {
-    :root {
-      --bg: #f2f2f7; --card: #fff; --fill: #e9e9eb; --fill2: #d1d1d6;
-      --label: #000; --label2: rgba(60,60,67,.6); --label3: rgba(60,60,67,.3);
-      --sep: rgba(60,60,67,.18); --accent: #007aff; --accent-press: #0062cc;
-      --red: #ff3b30; --green: #34c759; --orange: #ff9500;
-    }
-  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { background: var(--bg); }
-  body { margin: 0 auto; max-width: 540px; color: var(--label); font: 17px/1.35 var(--font);
-    -webkit-font-smoothing: antialiased; letter-spacing: -0.01em;
-    padding: max(12px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom)); }
+  body { margin: 0 auto; max-width: 440px; min-height: 100vh; color: var(--ink); font: 16px/1.5 var(--font); -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column; gap: 20px;
+    padding: max(28px, env(safe-area-inset-top)) 24px max(32px, env(safe-area-inset-bottom)); }
+  @supports (height: 100dvh) { body { min-height: min(100dvh, 900px); } }
   [hidden] { display: none !important; }
-  svg { display: block; }
+  svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sprite { position: absolute; width: 0; height: 0; }
   button, input { font: inherit; color: inherit; }
   button { -webkit-user-select: none; user-select: none; touch-action: manipulation; cursor: pointer; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  h1:focus { outline: none; }
 
-  /* Header */
-  .top { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px 14px; }
-  .brand { display: flex; align-items: center; }
-  .brand svg { width: 30px; height: 30px; margin-right: 10px; }
-  h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
-  .chip { display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; color: var(--label2);
-    background: var(--card); border: 0; border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--label3); margin-right: 7px; flex: none; }
-  .chip.ok .dot { background: var(--green); } .chip.warn .dot { background: var(--orange); } .chip.bad .dot { background: var(--red); }
-  .chip.warn .dot { animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .35; } }
-
-  /* Cards and lists */
-  .card { background: var(--card); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
-  h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px; }
-  h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--label2); margin: 0 0 12px; }
-  .group { margin: 22px 0 14px; }
-  .group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 6px; }
-  .group-head h3 { margin-bottom: 8px; }
-  .foot { font-size: 13px; color: var(--label2); margin: 10px 2px 0; }
-  .list { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: var(--radius); overflow: hidden; }
-  .list li { display: flex; align-items: center; position: relative; }
-  .list li + li::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--sep); transform: scaleY(.5); }
-  .list .empty { padding: 16px; color: var(--label2); font-size: 15px; }
-  .row-btn { flex: 1; min-width: 0; display: flex; align-items: center; text-align: left; background: none; border: 0;
-    padding: 13px 16px; min-height: 54px; }
-  .row-btn:active { background: var(--fill); }
-  .row-text { flex: 1; min-width: 0; }
-  .row-title { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row-sub { display: block; font-size: 13px; color: var(--label2); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row-btn.danger { color: var(--red); justify-content: center; }
-  .row-btn.accent { color: var(--accent); justify-content: center; }
-  .chev { width: 8px; height: 13px; margin-left: 10px; color: var(--label3); flex: none; }
-  .row-del { background: none; border: 0; width: 52px; height: 54px; color: var(--label3); flex: none; display: flex; align-items: center; justify-content: center; }
-  .row-del svg { width: 18px; height: 18px; }
-  .row-del:active { color: var(--red); }
-  .badge { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 5px; padding: 1px 5px; margin-right: 6px;
-    background: var(--fill2); color: var(--label); vertical-align: 1px; }
-  .badge.live { background: var(--accent); color: #fff; }
-
-  /* Buttons and fields */
-  .btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 14px; min-height: 50px;
-    padding: 0 20px; font-size: 17px; font-weight: 600; background: var(--fill); color: var(--label); cursor: pointer; transition: transform .12s, background .12s; }
-  .btn:active { transform: scale(.97); }
-  .btn-primary { background: var(--accent); color: #fff; }
-  .btn-primary:active { background: var(--accent-press); }
-  .btn-block { display: flex; width: 100%; }
-  .btn svg { width: 20px; height: 20px; margin-right: 8px; }
-  .field { width: 100%; min-width: 0; font-size: 17px; padding: 14px 15px; border-radius: 14px; border: 0; outline: none;
-    background: var(--fill); color: var(--label); }
-  .field::placeholder { color: var(--label3); }
-  .field:focus { box-shadow: 0 0 0 2px var(--accent); }
-  .field-row { display: flex; }
-  .field-row .btn { margin-left: 10px; }
-  .link { background: none; border: 0; color: var(--accent); font-size: 15px; padding: 4px; }
-
-  /* Pairing */
-  .hero { text-align: center; padding: 34px 22px 26px; }
-  .hero-icon { width: 76px; height: 76px; border-radius: 20px; margin: 0 auto 18px; background: linear-gradient(160deg, #0a84ff, #5e5ce6);
-    display: flex; align-items: center; justify-content: center; }
-  .hero-icon svg { width: 42px; height: 42px; color: #fff; }
-  .hero p { color: var(--label2); font-size: 15px; margin: 0 auto 22px; max-width: 330px; }
-  .hero b { color: var(--label); font-weight: 600; word-break: break-all; }
-  .code-input { text-align: center; font-size: 34px; font-weight: 600; letter-spacing: .3em; padding: 14px 10px 14px 20px;
-    font-variant-numeric: tabular-nums; margin-bottom: 12px; }
-  .steps { text-align: left; margin: 22px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--label2); }
-  .steps li { display: flex; margin-top: 10px; }
-  .steps span { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--fill); color: var(--label);
-    font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-right: 10px; }
-
-  /* Now playing */
-  .now-head { display: flex; align-items: center; }
-  .art { width: 56px; height: 56px; border-radius: 12px; flex: none; margin-right: 14px; display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(160deg, #0a84ff, #5e5ce6); color: #fff; }
-  .art svg { width: 26px; height: 26px; }
-  .now-text { min-width: 0; flex: 1; }
-  .eyebrow { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--label2); }
-  .now-title { font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
-  .now-title.error { color: var(--red); white-space: normal; font-size: 15px; }
-  .scrub { margin: 10px 0 6px; }
-  .track { height: 5px; border-radius: 3px; background: var(--fill2); overflow: hidden; }
-  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--label2); margin-top: -4px; font-variant-numeric: tabular-nums; }
-  .transport { display: flex; align-items: center; justify-content: center; margin: 6px 0 12px; }
-  .ibtn { background: none; border: 0; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--label); transition: transform .12s, background .12s; }
-  .ibtn:active { transform: scale(.9); background: var(--fill); }
-  .ibtn svg { width: 34px; height: 34px; }
-  .ibtn.big { width: 78px; height: 78px; margin: 0 22px; }
-  .ibtn.big svg { width: 46px; height: 46px; }
-  .volume { display: flex; align-items: center; }
-  .volume svg { width: 20px; height: 20px; color: var(--label2); flex: none; }
-  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 30px; margin: 0 12px; background: none; }
-  input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: var(--fill2); }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; margin-top: -10.5px;
-    background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-  input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--fill2); }
-  input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-  /* Filled part of a slider: --f is 0..1, --thumb the knob size. */
-  input[type=range] { --f: 0; --thumb: 26px; --on: var(--accent);
-    --paint: linear-gradient(var(--on), var(--on)) 0 0 / calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--f)) 100% no-repeat, var(--fill2); }
-  input[type=range]::-webkit-slider-runnable-track { background: var(--paint); }
-  input[type=range]::-moz-range-track { background: var(--paint); }
-  #scrub { display: block; width: 100%; margin: 0; --thumb: 16px; --on: var(--label); cursor: pointer; touch-action: pan-y; }
-  #scrub::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5.5px; transition: transform .18s var(--spring); }
-  #scrub::-moz-range-thumb { width: 16px; height: 16px; transition: transform .18s var(--spring); }
-  #scrub:active::-webkit-slider-thumb { transform: scale(1.5); }
-  #scrub:active::-moz-range-thumb { transform: scale(1.5); }
-  #scrub:disabled { cursor: default; --f: 0 !important; --thumb: 0px; }
-  #scrub:disabled::-webkit-slider-thumb { opacity: 0; }
-  #scrub:disabled::-moz-range-thumb { opacity: 0; }
-  input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-  .stop { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--red); font-size: 16px; font-weight: 500; padding: 8px 16px; }
-
-  /* Sends */
-  .send { margin-top: 14px; }
-  .send-top { display: flex; justify-content: space-between; font-size: 14px; }
-  .send-top .send-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 10px; }
-  .send-top .send-pct { color: var(--label2); font-variant-numeric: tabular-nums; flex: none; }
-  .send .track { margin-top: 8px; }
-  .send-fill { height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .4s; }
-  .send.done .send-fill { background: var(--green); }
-  .send-note { font-size: 13px; color: var(--label2); margin-top: 6px; }
-  .notice { margin-top: 14px; padding: 12px 14px; border-radius: 14px; font-size: 14px; background: rgba(255,159,10,.14); color: var(--orange); }
-
-  #flash { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: 88vw;
-    padding: 12px 18px; border-radius: 14px; font-size: 15px; text-align: center; pointer-events: none; opacity: 0;
-    color: var(--label); background: rgba(44,44,46,.92); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-    box-shadow: 0 8px 30px rgba(0,0,0,.3); transition: opacity .25s, transform .35s var(--spring); }
-  @media (prefers-color-scheme: light) { #flash { background: rgba(255,255,255,.95); } }
-  #flash.show { opacity: 1; transform: translate(-50%, 0); }
-
-  /* Motion: only transform and opacity, so it stays smooth on slow phones. */
-  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
-  @keyframes pop-in { from { opacity: 0; transform: scale(.6); } }
-  @keyframes ring { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
-  @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
-  @keyframes nudge-back { 40% { transform: rotate(-38deg); } }
-  @keyframes nudge-fwd { 40% { transform: rotate(38deg); } }
-  #pair-view, #main-view > * { animation: rise .5s var(--ease) backwards; }
-  #main-view > :nth-child(2) { animation-delay: .06s; } #main-view > :nth-child(3) { animation-delay: .12s; }
-  #main-view > :nth-child(4) { animation-delay: .18s; } #main-view > :nth-child(n+5) { animation-delay: .24s; }
-  .list li.enter, .send { animation: rise .35s var(--ease) backwards; }
-
-  .hero-icon { position: relative; }
-  .hero-icon svg { position: relative; }
-  .hero-icon::before, .hero-icon::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: inherit;
-    border: 2px solid var(--accent); opacity: 0; pointer-events: none; animation: ring 2.8s ease-out infinite; }
-  .hero-icon::after { animation-delay: 1.4s; }
-
-  .chip .dot { position: relative; transition: background .3s; }
-  .chip.ok .dot::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; background: var(--green);
+  /* Header and status */
+  .top { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .icon-btn { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--ink); }
+  .icon-btn svg { width: 26px; height: 26px; }
+  .top .icon-btn { margin-left: -10px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 300; letter-spacing: -.6px; line-height: 1; }
+  .brand b { font-weight: 700; }
+  .top-title { font-size: 18px; font-weight: 600; }
+  .chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px; border-radius: var(--r-pill);
+    background: var(--surface); border: 1.5px solid var(--line); font-size: 14px; font-weight: 600; }
+  .dot { position: relative; width: 10px; height: 10px; border-radius: 50%; background: #6B7391; transition: background .3s; }
+  .chip.ok .dot { background: var(--ok); } .chip.warn .dot { background: var(--warn); } .chip.live .dot { background: var(--accent); }
+  .chip.busy .dot { animation: pulse 1.4s ease-in-out infinite; }
+  .chip.ok .dot::after, .chip.live .dot::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; background: inherit;
     opacity: 0; animation: ring 1s ease-out 2; }
 
-  .art { position: relative; }
-  .art svg { transition: opacity .25s, transform .35s var(--spring); }
-  .eq { position: absolute; top: 16px; bottom: 16px; left: 15px; right: 15px; display: flex; justify-content: space-between;
-    opacity: 0; transition: opacity .25s; }
-  .eq i { width: 4px; border-radius: 2px; background: #fff; transform: scaleY(.25); transform-origin: bottom; }
-  #now[data-state=playing] .art svg { opacity: 0; transform: scale(.6); }
-  #now[data-state=playing] .eq { opacity: 1; }
+  /* Screens */
+  .screen { flex: 1; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .grow { flex: 1; }
+  h1 { margin: 0; font-size: 32px; line-height: 1.12; letter-spacing: -1px; font-weight: 700; }
+  h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+  p { margin: 0; color: var(--muted); }
+  .head { display: flex; flex-direction: column; gap: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .foot { font-size: 13px; text-align: center; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 20px;
+    border: 2px solid var(--line); border-radius: var(--r-btn); background: none; color: var(--ink); font-size: 17px; font-weight: 600; text-decoration: none;
+    transition: transform .3s var(--spring), background .15s; }
+  .btn:active { transform: scale(.97); background: var(--surface); }
+  .btn svg { width: 24px; height: 24px; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .btn-primary:active { background: var(--accent-press); }
+  .btn-danger { border-color: #5A3A3A; color: var(--danger-text); }
+  .tile { flex: none; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 16px; background: #1E2442; color: var(--accent); }
+  .tile svg { width: 28px; height: 28px; }
+  .notice { padding: 14px 16px; border-radius: var(--r-btn); font-size: 14px; background: var(--surface); border: 2px solid var(--line); color: var(--warn); }
+  .notice.bad { color: var(--danger-text); }
+
+  /* 2 Choose */
+  .pick { display: flex; align-items: center; gap: 16px; width: 100%; padding: 20px; border-radius: 24px; background: var(--surface); border: 2px solid var(--line);
+    color: var(--ink); text-align: left; text-decoration: none; transition: transform .3s var(--spring), border-color .2s; }
+  .pick:active { transform: scale(.97); border-color: var(--accent); }
+  .pick .tile { width: 60px; height: 60px; border-radius: 18px; } .pick .tile svg { width: 30px; height: 30px; }
+  .pick > svg { width: 22px; height: 22px; }
+  .pick-text { flex: 1; min-width: 0; }
+  .pick-text b { display: block; font-size: 19px; }
+  .pick-text span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+
+  /* 3 Not connected, 9 Error */
+  .middle { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+  .big-tile { position: relative; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; border-radius: 28px;
+    background: var(--surface); border: 2px solid var(--line); color: var(--accent); }
+  .big-tile svg { width: 44px; height: 44px; }
+  .big-tile.wave::after { content: ""; position: absolute; top: -2px; left: -2px; right: -2px; bottom: -2px; border-radius: inherit; border: 2px solid var(--accent);
+    opacity: 0; pointer-events: none; animation: ring 2.8s ease-out 1s infinite; }
+  .big-tile.warn { width: 84px; height: 84px; border-radius: 26px; color: var(--warn); } .big-tile.warn svg { width: 40px; height: 40px; }
+  .tip { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 18px; background: var(--surface); border: 2px solid var(--line); font-size: 15px; line-height: 1.45; }
+  .tip svg { width: 20px; height: 20px; margin-top: 1px; }
+
+  /* 4 Scan */
+  .finder-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .finder { position: relative; width: 270px; height: 270px; border-radius: 24px; background: #10131F; }
+  .finder video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+  .corner { position: absolute; width: 44px; height: 44px; border: 5px solid var(--accent); }
+  .c1 { top: -3px; left: -3px; border-right: 0; border-bottom: 0; border-radius: 20px 0 0 0; }
+  .c2 { top: -3px; right: -3px; border-left: 0; border-bottom: 0; border-radius: 0 20px 0 0; }
+  .c3 { bottom: -3px; left: -3px; border-right: 0; border-top: 0; border-radius: 0 0 0 20px; }
+  .c4 { bottom: -3px; right: -3px; border-left: 0; border-top: 0; border-radius: 0 0 20px 0; }
+  .sweep { position: absolute; top: 18px; left: 18px; right: 18px; height: 3px; border-radius: 2px; background: var(--accent); animation: sweep 2.4s ease-in-out infinite; }
+  #scan-hint { min-height: 72px; text-align: center; }
+
+  /* 5 Code */
+  .code-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 20px; }
+  .code-row input { flex: 0 1 44px; width: 44px; min-width: 0; height: 64px; padding: 0; text-align: center; border-radius: 14px; border: 2px solid var(--line);
+    background: var(--surface); font: 500 28px var(--mono); caret-color: var(--accent); outline: none; transition: border-color .15s, transform .25s var(--spring); }
+  .code-row input:focus { border-color: var(--accent); transform: translateY(-3px); }
+  .code-row i { flex: none; width: 14px; height: 3px; border-radius: 2px; background: var(--line); }
+  @media (max-width: 374px) { body { padding-left: 20px; padding-right: 20px; } .code-row { gap: 6px; } }
+
+  /* 6 Connecting */
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; text-align: center; }
+  .loader { position: relative; display: flex; align-items: center; justify-content: center; width: 150px; height: 150px; }
+  .loader svg { position: absolute; top: 0; left: 0; width: 150px; height: 150px; stroke-width: 6; animation: spin 1.1s linear infinite; }
+  .loader img { width: 70px; height: 70px; }
+
+  /* 7 Connected */
+  .tv-card { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 22px; background: var(--surface); border: 2px solid var(--line); }
+  .tv-card > div:nth-child(2) { flex: 1; min-width: 0; }
+  .tv-card b { display: block; font-size: 17px; line-height: 1.3; } .tv-card span { font-size: 14px; color: var(--muted); }
+  .btn-small { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--line); background: none; font-size: 14px; font-weight: 600; }
+  .now-bar { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 16px; border-radius: var(--r-btn); border: 2px solid var(--accent); background: var(--surface); text-align: left; }
+  .now-bar svg { width: 20px; height: 20px; }
+  .field-label { font-size: 14px; font-weight: 600; }
+  .field { display: flex; align-items: center; gap: 12px; height: 56px; margin-top: 8px; padding: 0 16px; border-radius: 16px; background: var(--surface); border: 2px solid var(--line); color: var(--muted); transition: border-color .15s; }
+  .field:focus-within { border-color: var(--accent); }
+  .field svg { width: 22px; height: 22px; }
+  .field input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0; background: none; color: var(--ink); outline: none; }
+  .field input::placeholder { color: var(--muted); opacity: 1; }
+  .group-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  .link { background: none; border: 0; color: var(--accent); font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 8px; }
+  .list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 2px solid var(--line); border-radius: 22px; overflow: hidden; }
+  .list li { display: flex; align-items: center; }
+  .list li + li { border-top: 1px solid var(--line); }
+  .list .empty { padding: 16px; color: var(--muted); font-size: 15px; }
+  .row-btn { flex: 1; min-width: 0; display: flex; align-items: center; text-align: left; background: none; border: 0; padding: 13px 16px; min-height: 60px; }
+  .row-btn:active { background: var(--raised); }
+  .row-btn:focus-visible, .row-del:focus-visible { outline-offset: -3px; }
+  .row-text { flex: 1; min-width: 0; }
+  .row-title, .row-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-title { font-size: 16px; font-weight: 600; } .row-sub { margin-top: 2px; font-size: 13px; color: var(--muted); }
+  .row-btn > svg { width: 18px; height: 18px; margin-left: 10px; color: var(--muted); }
+  .row-del { flex: none; display: flex; align-items: center; justify-content: center; width: 52px; height: 60px; background: none; border: 0; color: var(--muted); }
+  .row-del svg { width: 20px; height: 20px; } .row-del:active { color: var(--danger-text); }
+  .badge { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--line); color: var(--ink); }
+  .badge.live { background: var(--accent); color: var(--on-accent); }
+  .small { font-size: 13px; }
+
+  /* Sends */
+  .send { padding: 14px 16px; border-radius: var(--r-btn); background: var(--surface); border: 2px solid var(--line); }
+  .send + .send { margin-top: 12px; }
+  .send-top { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  .send-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .send-pct { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .track { height: 8px; margin-top: 10px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+  .send-fill { height: 100%; width: 0; background: var(--accent); border-radius: 4px; transition: width .7s var(--ease), background .4s; }
+  .send.done .send-fill { background: var(--ok); }
+  .send.done .send-pct { color: var(--ok); font-weight: 600; animation: pop-in .4s var(--spring); }
+  .send-note { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+  /* 8 Remote */
+  .thumb { position: relative; width: 100%; padding-top: 56.25%; border-radius: 20px; background: var(--surface); border: 2px solid var(--line); overflow: hidden; }
+  .thumb img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; animation: fade .4s ease; }
+  .eq { position: absolute; top: 50%; left: 50%; width: 64px; height: 52px; margin: -26px 0 0 -32px; display: flex; justify-content: space-between; }
+  .eq i { width: 10px; border-radius: 5px; background: var(--accent); transform: scaleY(.25); transform-origin: bottom; }
+  .thumb.has-img .eq { top: auto; left: auto; right: 14px; bottom: 14px; width: 26px; height: 22px; margin: 0; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
+  .thumb.has-img .eq i { width: 4px; border-radius: 2px; }
   #now[data-state=playing] .eq i { animation: eq .55s ease-in-out infinite alternate; }
   #now[data-state=playing] .eq i:nth-child(2) { animation-duration: .42s; animation-delay: -.2s; }
   #now[data-state=playing] .eq i:nth-child(3) { animation-duration: .68s; animation-delay: -.4s; }
   #now[data-state=playing] .eq i:nth-child(4) { animation-duration: .5s; animation-delay: -.1s; }
-  #now[data-state=loading] .art svg { animation: pulse 1.2s ease-in-out infinite; }
-
-  .ibtn { transition: transform .3s var(--spring), background .15s; }
-  #toggle svg { animation: pop-in .28s var(--spring); }
+  #now[data-state=loading] .eq { animation: pulse 1.2s ease-in-out infinite; }
+  #now-title { font-size: 19px; line-height: 1.3; letter-spacing: -.3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .times { display: flex; justify-content: space-between; font: 500 13px var(--mono); color: var(--muted); }
+  .transport { display: flex; align-items: center; justify-content: center; gap: 20px; }
+  .ibtn { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border: 0; border-radius: 50%; background: none; transition: transform .3s var(--spring), background .15s; }
+  .ibtn:active { transform: scale(.9); background: var(--surface); }
+  .ibtn svg { width: 34px; height: 34px; }
+  .ibtn text { font: 700 8px var(--font); fill: currentColor; stroke: none; text-anchor: middle; }
+  .ibtn.big { width: 76px; height: 76px; background: var(--accent); color: var(--on-accent); }
+  .ibtn.big:active { background: var(--accent-press); }
+  #toggle svg { fill: currentColor; stroke-width: 1; animation: pop-in .28s var(--spring); }
   .ibtn.nudge-back svg { animation: nudge-back .4s var(--ease); }
   .ibtn.nudge-fwd svg { animation: nudge-fwd .4s var(--ease); }
-  .btn { transition: transform .3s var(--spring), background .15s; }
-  .send.done .send-pct { color: var(--green); font-weight: 600; animation: pop-in .4s var(--spring); }
-  .send-fill { transition: width .7s var(--ease), background .4s; }
+  @media (max-height: 800px) { #now { gap: 12px; } }
+  .volume { display: flex; align-items: center; gap: 14px; color: var(--muted); }
+  .volume svg { width: 24px; height: 24px; }
+  /* Sliders: --f is the filled part (0..1), --thumb the knob size. */
+  input[type=range] { -webkit-appearance: none; appearance: none; display: block; flex: 1; width: 100%; min-width: 0; height: 44px; margin: 0; background: none; cursor: pointer;
+    --f: 0; --thumb: 22px; --on: var(--ink);
+    --paint: linear-gradient(var(--on), var(--on)) 0 0 / calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--f)) 100% no-repeat, var(--raised); }
+  input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--paint); }
+  input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--paint); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -7px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.5); transition: transform .18s var(--spring); }
+  input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.5); transition: transform .18s var(--spring); }
+  input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); }
+  input[type=range]:active::-moz-range-thumb { transform: scale(1.25); }
+  #scrub { --on: var(--accent); touch-action: pan-y; margin: -10px 0 -8px; }
+  #scrub:disabled { cursor: default; --f: 0 !important; --thumb: 0px; }
+  #scrub:disabled::-webkit-slider-thumb { opacity: 0; }
+  #scrub:disabled::-moz-range-thumb { opacity: 0; }
 
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  #flash { position: fixed; z-index: 10; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translate(-50%, 12px); width: max-content; max-width: 88vw;
+    padding: 12px 18px; border-radius: 14px; font-size: 15px; text-align: center; pointer-events: none; opacity: 0;
+    background: var(--raised); border: 1.5px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,.4); transition: opacity .25s, transform .35s var(--spring); }
+  #flash.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Motion: only transform and opacity, so it stays smooth on slow phones. */
+  .screen > * { animation: rise .5s var(--ease) backwards; }
+  .screen > :nth-child(2) { animation-delay: .06s; } .screen > :nth-child(3) { animation-delay: .12s; } .screen > :nth-child(n+4) { animation-delay: .18s; }
+  .list li.enter, .send { animation: rise .35s var(--ease) backwards; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(.6); } }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @keyframes ring { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
+  @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes sweep { 0%, 100% { transform: none; } 50% { transform: translateY(228px); } }
+  @keyframes nudge-back { 40% { transform: rotate(-38deg); } }
+  @keyframes nudge-fwd { 40% { transform: rotate(38deg); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } .sweep { top: 133px; } }
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a84ff"/><rect x="7" y="9" width="18" height="12" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 25h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M13.5 13v4l3.5-2z" fill="#fff"/></svg>
-    <h1>MyCast</h1>
-  </div>
-  <button id="status" class="chip" type="button"><span class="dot"></span><span id="status-text">Not connected</span></button>
-</header>
+<script src="js/splash.js"></script>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="3"/><path d="M8 21h8"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17 21h4v-4"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 8.5v4.5M12 16.5v.01"/><path d="M10.3 3.9L2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M3 15h18M8 4v16M16 4v16"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l5 4v-13l-5 4z"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+</svg>
 
-<!-- Pairing -->
-<section id="pair-view" class="card hero" hidden>
-  <div class="hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
-  <h2>Connect to your TV</h2>
-  <p>Open <b id="tv-url"></b> on the TV. Scan its QR code with your camera, or type the code.</p>
-  <input id="code" class="field code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" aria-label="TV code">
-  <button id="pair-btn" class="btn btn-primary btn-block" type="button">Connect</button>
-  <ol class="steps">
-    <li><span>1</span>Put the phone and TV on the same Wi-Fi.</li>
-    <li><span>2</span>Your videos go straight to the TV, never to the internet.</li>
-  </ol>
+<header class="top">
+  <button id="back" class="icon-btn" type="button" aria-label="Back" hidden><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+  <div id="brand" class="brand"><img src="assets/mycast-icon.svg" alt="" width="34" height="34"><span>My<b>Cast</b></span></div>
+  <div id="top-title" class="top-title" hidden>Scan QR code</div>
+</header>
+<div id="status" class="chip" role="status"><span class="dot"></span><span id="status-text">Not connected</span></div>
+
+<!-- One screen is visible at a time; render() in the script picks it from the real state. -->
+<section class="screen" data-screen="choose" hidden>
+  <div class="head" style="margin-top:8px">
+    <h1 tabindex="-1">Where are you using MyCast?</h1>
+    <p>Pick one. You can switch any time.</p>
+  </div>
+  <a class="pick" href="tv"><span class="tile"><svg aria-hidden="true"><use href="#i-tv"/></svg></span>
+    <span class="pick-text"><b>This is my TV</b><span>Show a code and QR for your phone to scan.</span></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+  <button id="choose-phone" class="pick" type="button"><span class="tile"><svg aria-hidden="true"><use href="#i-phone"/></svg></span>
+    <span class="pick-text"><b>This is my phone</b><span>Connect to a TV and send it videos.</span></span><svg aria-hidden="true"><use href="#i-next"/></svg></button>
 </section>
 
-<!-- Remote -->
-<main id="main-view" hidden>
-  <section class="card" id="now">
-    <div class="now-head">
-      <div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
-      <div class="now-text">
-        <div class="eyebrow" id="now-state">Idle</div>
-        <div class="now-title" id="now-title">Nothing playing</div>
-      </div>
-    </div>
-    <div class="scrub">
-      <input id="scrub" type="range" min="0" max="1" step="1" value="0" disabled aria-label="Position in the video">
-      <div class="times"><span id="now-pos">0:00</span><span id="now-dur"></span></div>
-    </div>
-    <div class="transport">
-      <button class="ibtn" type="button" data-msg='{"type":"seek","by":-10}' aria-label="Back 10 seconds">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/><text x="12" y="15.3" font-size="7" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>
-      </button>
-      <button class="ibtn big" type="button" id="toggle" aria-label="Play"></button>
-      <button class="ibtn" type="button" data-msg='{"type":"seek","by":10}' aria-label="Forward 10 seconds">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/><text x="12" y="15.3" font-size="7" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>
-      </button>
-    </div>
-    <div class="volume">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h3l5-4v14l-5-4H4z"/></svg>
-      <input id="volume" type="range" min="0" max="100" step="1" value="100" aria-label="TV volume">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
-    </div>
-    <button class="stop" type="button" id="stop-btn" data-msg='{"type":"stop"}'>Stop</button>
-  </section>
+<section class="screen" data-screen="home" hidden>
+  <div class="middle">
+    <div class="big-tile wave"><svg aria-hidden="true"><use href="#i-tv"/></svg></div>
+    <h1 tabindex="-1">Connect to a TV</h1>
+    <p>Open <b id="tv-url" style="color:var(--ink);font-weight:600;overflow-wrap:anywhere"></b> in your TV browser, then scan the QR code or type the code shown there.</p>
+  </div>
+  <div class="stack">
+    <button class="btn btn-primary" type="button" data-go="scan"><svg aria-hidden="true"><use href="#i-qr"/></svg>Scan QR code</button>
+    <button class="btn" type="button" data-go="code"><svg aria-hidden="true"><use href="#i-keys"/></svg>Enter code instead</button>
+    <p class="foot">Videos go straight over your Wi-Fi.</p>
+  </div>
+</section>
 
-  <section class="card">
-    <h3>Send from this phone</h3>
-    <label class="btn btn-primary btn-block" for="send-file">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-      Choose a video
-    </label>
+<section class="screen" data-screen="scan" hidden>
+  <div class="finder-wrap"><div class="finder">
+    <video id="camera" playsinline muted aria-label="Camera"></video>
+    <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i><i class="sweep"></i>
+  </div></div>
+  <p id="scan-hint" role="status"></p>
+  <button class="btn" type="button" data-go="code"><svg aria-hidden="true"><use href="#i-keys"/></svg>Enter code instead</button>
+</section>
+
+<section class="screen" data-screen="code" hidden>
+  <div class="head" style="margin-top:16px">
+    <h1 tabindex="-1">Enter the code</h1>
+    <p>Type the code shown on your TV screen.</p>
+  </div>
+  <div id="code" class="code-row" role="group" aria-label="TV code">
+    <input aria-label="Digit 1" inputmode="numeric" autocomplete="one-time-code"><input aria-label="Digit 2" inputmode="numeric" autocomplete="off"><input aria-label="Digit 3" inputmode="numeric" autocomplete="off">
+    <i></i>
+    <input aria-label="Digit 4" inputmode="numeric" autocomplete="off"><input aria-label="Digit 5" inputmode="numeric" autocomplete="off"><input aria-label="Digit 6" inputmode="numeric" autocomplete="off">
+  </div>
+  <div class="grow"></div>
+  <div class="stack">
+    <button id="pair-btn" class="btn btn-primary" type="button">Connect</button>
+    <button class="btn" type="button" data-go="scan"><svg aria-hidden="true"><use href="#i-qr"/></svg>Scan QR code instead</button>
+  </div>
+</section>
+
+<section class="screen" data-screen="connecting" hidden>
+  <div class="center">
+    <div class="loader"><svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="68" stroke="#2A3050"/><path d="M75 7a68 68 0 0 1 68 68" stroke="#7C8CFF"/></svg><img src="assets/mycast-icon.svg" alt=""></div>
+    <div class="head"><h1 tabindex="-1" style="font-size:30px">Connecting…</h1><p>Looking for your TV on this Wi-Fi.</p></div>
+  </div>
+  <button id="cancel" class="btn" type="button">Cancel</button>
+</section>
+
+<section class="screen" data-screen="error" hidden>
+  <div class="head">
+    <div class="big-tile warn"><svg aria-hidden="true"><use href="#i-warn"/></svg></div>
+    <h1 tabindex="-1">Can't find your TV</h1>
+    <p id="error-text">Check these things, then try again.</p>
+  </div>
+  <div class="stack" id="tips">
+    <div class="tip"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Your phone and TV are on the same Wi-Fi.</span></div>
+    <div class="tip"><svg aria-hidden="true"><use href="#i-check"/></svg><span>MyCast is open in the TV browser.</span></div>
+    <div class="tip" id="tip-online" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span>Your phone has internet. It's needed to find the TV.</span></div>
+  </div>
+  <div class="grow"></div>
+  <div class="stack">
+    <button id="retry" class="btn btn-primary" type="button">Try again</button>
+    <button id="error-code" class="btn" type="button"><svg aria-hidden="true"><use href="#i-keys"/></svg>Enter code instead</button>
+  </div>
+</section>
+
+<main class="screen" data-screen="connected" hidden>
+  <div class="tv-card">
+    <div class="tile"><svg aria-hidden="true"><use href="#i-tv"/></svg></div>
+    <div><b>Your TV</b><span id="tv-sub">Connected over Wi-Fi</span></div>
+    <button id="change-code" class="btn-small" type="button">Disconnect</button>
+  </div>
+  <button id="now-bar" class="now-bar" type="button" hidden><span class="row-text"><span class="row-sub">Now on the TV</span><span class="row-title" id="now-bar-title"></span></span><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+  <div id="cast-error" class="notice bad" role="alert" hidden></div>
+  <div class="head" style="gap:6px;margin-top:8px">
+    <h1 tabindex="-1" style="font-size:28px">Cast a video</h1>
+    <p>Paste a link or pick a file from your phone.</p>
+  </div>
+  <label><span class="field-label">Video link</span>
+    <span class="field"><svg aria-hidden="true"><use href="#i-link"/></svg><input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link"></span></label>
+  <div class="stack">
+    <button id="cast" class="btn btn-primary" type="button"><svg aria-hidden="true"><use href="#i-tv"/></svg>Cast to TV</button>
+    <button id="pick-file" class="btn" type="button"><svg aria-hidden="true"><use href="#i-film"/></svg>Choose from phone</button>
     <input id="send-file" type="file" multiple accept="video/*,.mp4,.m4v,.webm,.mkv,.mov,.srt,.vtt" hidden>
-    <p class="foot">Plays on the TV in seconds, straight over your Wi-Fi. At 100% you can lock your phone. Select a .srt file too for subtitles.</p>
-    <div id="pending" class="notice" hidden></div>
-    <div id="sends"></div>
-  </section>
-
-  <section class="card">
-    <h3>Cast a link</h3>
-    <div class="field-row">
-      <input id="url" class="field" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="YouTube, .mp4 or .m3u8 link">
-      <button id="cast" class="btn btn-primary" type="button">Cast</button>
-    </div>
-  </section>
-
-  <section class="group">
-    <div class="group-head"><h3>On the TV</h3></div>
+    <p class="foot">For subtitles, select the .srt or .vtt file together with the video.</p>
+  </div>
+  <div id="pending" class="notice" hidden></div>
+  <div id="sends"></div>
+  <section>
+    <div class="group-head"><h2>On the TV</h2></div>
     <ul id="library" class="list"></ul>
-    <p class="foot" id="storage"></p>
+    <p class="small" id="storage" style="margin-top:10px"></p>
   </section>
-
-  <section class="group">
-    <div class="group-head"><h3>Recent links</h3><button id="clear-history" class="link" type="button">Clear</button></div>
+  <section>
+    <div class="group-head"><h2>Recent links</h2><button id="clear-history" class="link" type="button">Clear</button></div>
     <ul id="history" class="list"></ul>
   </section>
-
-  <section class="group">
-    <ul class="list">
-      <li><button id="open-site" class="row-btn accent" type="button">Open link as a website on the TV…</button></li>
-      <li><button id="change-code" class="row-btn danger" type="button">Disconnect this TV</button></li>
-    </ul>
-  </section>
+  <button id="open-site" class="link" type="button">Open link as a website on the TV…</button>
 </main>
+
+<section class="screen" data-screen="remote" id="now" hidden>
+  <div class="thumb" id="thumb"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+  <h1 id="now-title" tabindex="-1"></h1>
+  <div>
+    <input id="scrub" type="range" min="0" max="1" step="1" value="0" disabled aria-label="Position in the video">
+    <div class="times"><span id="now-pos">0:00</span><span id="now-dur"></span></div>
+  </div>
+  <div class="transport">
+    <button class="ibtn" type="button" data-msg='{"type":"seek","by":-10}' aria-label="Back 10 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.8-6.1M4 4v4.5h4.5"/><text x="12" y="15.2">10</text></svg></button>
+    <button class="ibtn big" type="button" id="toggle" aria-label="Play"></button>
+    <button class="ibtn" type="button" data-msg='{"type":"seek","by":10}' aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.8-6.1M20 4v4.5h-4.5"/><text x="12" y="15.2">10</text></svg></button>
+  </div>
+  <div class="volume"><svg aria-hidden="true"><use href="#i-vol"/></svg><input id="volume" type="range" min="0" max="100" step="1" value="100" aria-label="TV volume"></div>
+  <p id="remote-send" class="foot" hidden></p>
+  <div class="grow"></div>
+  <button class="btn btn-danger" type="button" id="stop-btn" data-msg='{"type":"stop"}'><svg aria-hidden="true"><use href="#i-stop"/></svg>Stop casting</button>
+</section>
 
 <div id="flash" role="status" aria-live="polite"></div>
 
@@ -331,10 +399,10 @@
   function dbg() { if (DEBUG) console.log.apply(console, ['[mycast]'].concat(Array.prototype.slice.call(arguments))); }
 
   var ICON = {
-    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
-    pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13l10-6.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
-    chev: '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>'
+    chev: '<svg aria-hidden="true"><use href="#i-next"/></svg>'
   };
 
   var flashTimer = null;
@@ -433,20 +501,19 @@
     var c = document.createElement('canvas');
     c.width = c.height = size;
     var g = c.getContext('2d');
-    var s = size / 32;
-    var grad = g.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, '#0a84ff');
-    grad.addColorStop(1, '#5e5ce6');
-    g.fillStyle = grad;
+    // Same shapes as assets/mycast-icon.svg (120 x 120), on the brand background with a margin.
+    g.fillStyle = '#090B12';
     g.fillRect(0, 0, size, size);
-    g.strokeStyle = '#fff';
-    g.lineWidth = 2 * s;
-    g.lineJoin = 'round';
-    g.lineCap = 'round';
-    g.strokeRect(7 * s, 9 * s, 18 * s, 12 * s);
-    g.beginPath(); g.moveTo(12 * s, 25 * s); g.lineTo(20 * s, 25 * s); g.stroke();
-    g.fillStyle = '#fff';
-    g.beginPath(); g.moveTo(13.5 * s, 13 * s); g.lineTo(13.5 * s, 17 * s); g.lineTo(17 * s, 15 * s); g.closePath(); g.fill();
+    var s = size / 160;
+    g.setTransform(s, 0, 0, s, 20 * s, 17 * s);
+    g.lineCap = g.lineJoin = 'round';
+    g.strokeStyle = '#F2F4FB';
+    g.lineWidth = 6;
+    g.stroke(new Path2D('M28 22H92A16 16 0 0 1 108 38V74A16 16 0 0 1 92 90H28A16 16 0 0 1 12 74V38A16 16 0 0 1 28 22ZM45 104H75'));
+    g.strokeStyle = g.fillStyle = '#7C8CFF';
+    g.lineWidth = 5.5;
+    g.stroke(new Path2D('M30 36A38 38 0 0 1 68 74M30 48A26 26 0 0 1 56 74M30 60A14 14 0 0 1 44 74'));
+    g.beginPath(); g.arc(30, 74, 5.5, 0, 7); g.fill();
     return c.toDataURL('image/png');
   }
 
@@ -458,7 +525,7 @@
       var manifest = {
         name: 'MyCast', short_name: 'MyCast', description: 'Cast videos from your phone to your TV',
         start_url: base, scope: base, display: 'standalone', orientation: 'portrait',
-        background_color: '#000000', theme_color: '#000000',
+        background_color: '#090B12', theme_color: '#090B12',
         icons: [
           { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' }
@@ -474,36 +541,95 @@
 
   function isOpen(ch) { return !!ch && ch.readyState === 'open'; }
 
+  // ---------- Screens ----------
+  // With no TV chosen, `nav` (set by the buttons) decides. Otherwise the real connection and
+  // playback state decide, so the page can never show a remote for a TV that is not there.
+
+  var FIND_MS = 20000;   // look this long before showing "Can't find your TV" (it keeps trying after that)
+  var BLIP_MS = 8000;    // a short drop (phone unlocked, Wi-Fi blip) keeps the current screen
+  var SEEN_KEY = 'mycast.phone.seen';
+  var nav = localStorage.getItem(SEEN_KEY) ? 'home' : 'choose';
+  var screen = null;
+  var waitingSince = Date.now();
+  var wasConnected = false;  // to this TV, since the page opened
+  var browsing = false;      // went back from the remote to pick another video
+  var BACK = { home: 'choose', scan: 'home', code: 'home', error: 'home', remote: 'connected' };
+
+  function isCasting() {
+    return !!lastStatus && ['loading', 'playing', 'paused', 'ended'].indexOf(lastStatus.state) !== -1;
+  }
+
+  function pickScreen() {
+    if (!room) return nav;
+    if (!isOpen(ctrl)) {
+      if (!waitingSince) waitingSince = Date.now(); // the connection just dropped
+      var waited = Date.now() - waitingSince;
+      if (noServer) return 'error';
+      if (!wasConnected || waited > BLIP_MS) return waited < FIND_MS ? 'connecting' : 'error';
+    }
+    return isCasting() && !browsing ? 'remote' : 'connected';
+  }
+
   function setStatus() {
-    var text;
-    var cls = 'chip';
-    if (!room) text = 'Not connected';
-    else if (isOpen(ctrl)) { text = 'TV connected'; cls = 'chip ok'; }
-    else if (noServer) { text = 'Not set up'; cls = 'chip bad'; }
-    else if (!signalOnline) { text = 'Offline'; cls = 'chip bad'; }
-    else { text = 'Looking for the TV…'; cls = 'chip warn'; }
-    $('status').className = cls;
-    $('status-text').textContent = text;
+    render();
+    var text = '', cls = '';
+    if (screen === 'home') text = 'Not connected';
+    else if (screen === 'error') { text = "Couldn't connect"; cls = ' warn'; }
+    else if (screen === 'connected' || screen === 'remote') {
+      if (!isOpen(ctrl)) { text = 'Reconnecting…'; cls = ' warn busy'; }
+      else if (screen === 'connected') { text = 'Connected'; cls = ' ok'; }
+      else {
+        text = { loading: 'Loading on your TV…', paused: 'Paused on your TV', ended: 'Finished on your TV' }[lastStatus.state] || 'Casting to your TV';
+        cls = lastStatus.state === 'loading' ? ' live busy' : ' live';
+      }
+    }
+    $('status').hidden = !text;
+    if ($('status').className !== 'chip' + cls) $('status').className = 'chip' + cls;
+    setText($('status-text'), text);
+    setText($('tv-sub'), isOpen(ctrl) ? 'Connected over Wi-Fi' : 'Reconnecting…');
+    $('now-bar').hidden = !isCasting();
+    if (isCasting()) setText($('now-bar-title'), lastStatus.title || '…');
+    $('tip-online').hidden = signalOnline;
+    $('tips').hidden = noServer;
+    setText($('error-text'), noServer ? 'Pairing is not set up on this site (no MyCast server found).' : 'Check these things, then try again.');
   }
 
-  function showPairing() {
-    $('pair-view').hidden = !!room;
-    $('main-view').hidden = !room;
-    var tv = new URL('tv', location.href);
-    $('tv-url').textContent = tv.host + tv.pathname;
-    setStatus();
+  function render() {
+    var next = pickScreen();
+    if (next === screen) return;
+    var prev = screen;
+    screen = next;
+    var shown = null;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-screen]'), function (s) {
+      s.hidden = s.getAttribute('data-screen') !== next;
+      if (!s.hidden) shown = s;
+    });
+    $('back').hidden = !BACK[next];
+    $('brand').hidden = next === 'scan';
+    $('top-title').hidden = next !== 'scan';
+    if (prev === 'scan') stopScan();
+    if (next === 'scan') startScan();
+    if (next === 'code') {
+      codeBoxes.forEach(function (b) { b.value = ''; });
+      codeBoxes[0].focus();
+    } else if (prev && shown.querySelector('h1')) {
+      shown.querySelector('h1').focus({ preventScroll: true }); // screen readers announce the new screen
+    }
+    window.scrollTo(0, 0);
   }
 
-  var STATE_LABEL = { idle: 'Idle', loading: 'Loading', playing: 'Now playing', paused: 'Paused',
-                      ended: 'Ended', error: 'Error', left: 'TV left MyCast' };
+  function go(to) { nav = to; setStatus(); }
 
   function showNowPlaying(st) {
-    var title = $('now-title');
-    title.className = 'now-title' + (st.state === 'error' ? ' error' : '');
-    if (st.state === 'error') title.textContent = st.error || 'Playback error';
-    else if (st.state === 'idle') title.textContent = 'Nothing playing';
-    else title.textContent = st.title || '…';
-    $('now-state').textContent = STATE_LABEL[st.state] || st.state;
+    if (st.state === 'error') {
+      $('cast-error').textContent = st.error || 'The TV could not play this video.';
+      $('cast-error').hidden = false;
+    } else if (st.state !== 'idle') $('cast-error').hidden = true;
+    if (st.state === 'left') flash('The TV left MyCast');
+    if (!isCasting()) browsing = false;
+    setStatus();
+    setText($('now-title'), st.title || '…');
+    showThumb();
     var d = Number(st.duration), t = Number(st.time) || 0;
     var hasTime = ['idle', 'error', 'left'].indexOf(st.state) === -1;
     $('now').setAttribute('data-state', st.state);
@@ -542,12 +668,155 @@
     b.innerHTML = playing ? ICON.pause : ICON.play;
   }
 
+  // Picture on the remote: a frame of the file sent from this phone, or YouTube's thumbnail.
+  var thumbSrc = '';
+  function showThumb() {
+    var st = lastStatus || {};
+    var o = st.fileId && offered.get(st.fileId);
+    var yt = /^https?:\/\/(?:[\w-]+\.)?(?:youtu\.be|youtube(?:-nocookie)?\.com)\/(?:.*[?&]v=|(?:shorts|embed|live|v)\/)?([\w-]{11})(?![\w-])/.exec(st.url || '');
+    var src = o && o.thumb ? o.thumb : yt ? 'https://i.ytimg.com/vi/' + yt[1] + '/hqdefault.jpg' : '';
+    if (src === thumbSrc) return;
+    thumbSrc = src;
+    var box = $('thumb');
+    var old = box.querySelector('img');
+    if (old) old.remove();
+    box.className = 'thumb';
+    if (!src) return;
+    var img = new Image();
+    img.alt = '';
+    img.onload = function () {
+      if (thumbSrc !== src) return;
+      box.insertBefore(img, box.firstChild);
+      box.className = 'thumb has-img';
+    };
+    img.src = src;
+  }
+
+  function makeThumb(o) {
+    if (o.thumb) return;
+    var v = document.createElement('video');
+    var url = URL.createObjectURL(o.file);
+    var timer = setTimeout(done, 15000);
+    function done() {
+      clearTimeout(timer);
+      v.onloadeddata = v.onseeked = v.onerror = null;
+      v.removeAttribute('src');
+      v.load();
+      URL.revokeObjectURL(url);
+    }
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.onloadeddata = function () { v.currentTime = Math.min(5, (v.duration || 0) / 10); };
+    v.onseeked = function () {
+      try {
+        var c = document.createElement('canvas');
+        c.width = 640;
+        c.height = Math.round(640 * v.videoHeight / v.videoWidth) || 360;
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        o.thumb = c.toDataURL('image/jpeg', .8);
+        showThumb();
+      } catch (e) { /* no picture then */ }
+      done();
+    };
+    v.onerror = done; // the phone cannot decode this format; the TV may still play it
+    v.src = url;
+    v.load();
+  }
+
+  // ---------- Scanning the TV's QR code ----------
+
+  var scan = null; // { stream } while the camera is on
+
+  function scanHint(text) { setText($('scan-hint'), text); }
+
+  // "https://site/?code=123456" or just "123456"
+  function codeFromQr(text) {
+    if (/^\d{6}$/.test(text)) return text;
+    try { return parseCode(new URL(text).searchParams.get('code')); } catch (e) { return null; }
+  }
+
+  // Resolves to read() -> Promise of the QR text or null. Android has this built in; iPhones need jsQR.
+  function qrReader(video) {
+    function withJsQr() {
+      return (window.jsQR ? Promise.resolve() : window.MyCast.loadScript('vendor/jsQR.js')).then(function () {
+        var c = document.createElement('canvas');
+        c.width = c.height = 480;
+        var g = c.getContext('2d', { willReadFrequently: true });
+        return function () {
+          var side = Math.min(video.videoWidth, video.videoHeight);
+          if (!side) return Promise.resolve(null);
+          g.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, 480, 480);
+          var hit = window.jsQR(g.getImageData(0, 0, 480, 480).data, 480, 480, { inversionAttempts: 'dontInvert' });
+          return Promise.resolve(hit && hit.data);
+        };
+      });
+    }
+    if (!window.BarcodeDetector) return withJsQr();
+    return window.BarcodeDetector.getSupportedFormats().then(function (formats) {
+      if (formats.indexOf('qr_code') === -1) return withJsQr();
+      var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      return function () { return detector.detect(video).then(function (hits) { return hits[0] ? hits[0].rawValue : null; }); };
+    }).catch(withJsQr);
+  }
+
+  function startScan() {
+    stopScan();
+    var s = scan = { stream: null };
+    var video = $('camera');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      scanHint(window.isSecureContext
+        ? 'This browser can\'t use the camera here. Scan the code with your phone\'s camera app, or enter it instead.'
+        : 'The camera only works on https:// pages. Scan the code with your phone\'s camera app, or enter it instead.');
+      return;
+    }
+    scanHint('Point your camera at the QR code on your TV.');
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (stream) {
+      if (scan !== s) { stopTracks(stream); return; }
+      s.stream = stream;
+      video.srcObject = stream;
+      video.play().catch(function () {});
+      return qrReader(video).then(function (read) { look(s, read); });
+    }).catch(function (err) {
+      if (scan !== s) return;
+      scanHint(err && err.name === 'NotAllowedError'
+        ? 'MyCast isn\'t allowed to use the camera. Allow it in your browser settings, or enter the code instead.'
+        : 'The camera isn\'t available. Enter the code instead.');
+    });
+  }
+
+  function look(s, read) {
+    if (scan !== s) return;
+    read().catch(function () { return null; }).then(function (text) {
+      if (scan !== s) return;
+      var code = text && codeFromQr(text);
+      if (code) {
+        if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
+        setRoom(code);
+        return;
+      }
+      if (text) scanHint('That isn\'t a MyCast code. Scan the one on your TV.');
+      setTimeout(function () { look(s, read); }, 200);
+    });
+  }
+
+  function stopTracks(stream) { stream.getTracks().forEach(function (t) { t.stop(); }); }
+
+  function stopScan() {
+    if (scan && scan.stream) stopTracks(scan.stream);
+    scan = null;
+    $('camera').srcObject = null;
+  }
+
   // ---------- Pairing and connection ----------
 
   function setRoom(code) {
     room = code;
     if (code) localStorage.setItem('mycast.phone.room', code); else localStorage.removeItem('mycast.phone.room');
-    showPairing();
+    if (code) localStorage.setItem(SEEN_KEY, '1');
+    lastStatus = null;
+    wasConnected = browsing = noServer = false;
+    waitingSince = Date.now();
     startSignal();
   }
 
@@ -668,6 +937,8 @@
 
   function onConnected() {
     connecting = false;
+    wasConnected = true;
+    waitingSince = 0; // set again when the connection drops
     clearTimeout(answerTimer);
     volumeSynced = false;
     setStatus();
@@ -679,7 +950,7 @@
 
   function sendCtrl(msg) {
     if (!isOpen(ctrl)) {
-      flash(room ? 'Not connected to the TV yet' : 'Enter the TV code first');
+      flash(room ? 'Not connected to the TV yet' : 'Connect to the TV first');
       return false;
     }
     ctrl.send(JSON.stringify(msg));
@@ -792,7 +1063,7 @@
     var sub = list.filter(function (f) { return SUB_RE.test(f.name); })[0];
     $('send-file').value = '';
     if (!video) { flash('Pick a video file'); return; }
-    if (!isOpen(ctrl)) { flash(room ? 'Not connected to the TV yet' : 'Enter the TV code first'); return; }
+    if (!isOpen(ctrl)) { flash(room ? 'Not connected to the TV yet' : 'Connect to the TV first'); return; }
     var name = VIDEO_RE.test(video.name) ? video.name : video.name + '.mp4';
     var subtitle = sub
       ? readSubtitle(sub).catch(function () { flash('Could not read the subtitle file'); return ''; })
@@ -807,7 +1078,9 @@
       o.mime = mimeFor(video);
       o.subtitleVtt = vtt || o.subtitleVtt || '';
       offered.set(id, o);
+      browsing = false;
       if (offerToTv(o, true)) flash('Sending to the TV…');
+      makeThumb(o);
       renderSends();
     });
   }
@@ -865,6 +1138,14 @@
     pending.textContent = waiting.map(function (it) {
       return '"' + it.title + '" is ' + Math.floor((it.received / it.size) * 100) + '% on the TV';
     }).join(', ') + '. Choose the same video again to finish sending. The TV keeps playing.';
+    // The remote covers the list above, so say there how the send is going.
+    var current = lastStatus && lastStatus.fileId && offered.get(lastStatus.fileId);
+    var it = current && tvItem(current.id);
+    $('remote-send').hidden = !it;
+    if (it) {
+      setText($('remote-send'), it.complete ? 'Saved on the TV. You can lock your phone now.'
+        : 'Sending: ' + Math.floor((it.received / it.size) * 100) + '%. Keep MyCast open until it is done.');
+    }
     updateWakeLock();
   }
 
@@ -914,7 +1195,7 @@
       b.appendChild(text);
       b.insertAdjacentHTML('beforeend', ICON.chev);
       b.addEventListener('click', function () {
-        if (sendCtrl({ type: 'play-file', id: it.id })) flash('Playing ' + it.title);
+        if (sendCtrl({ type: 'play-file', id: it.id })) { browsing = false; flash('Playing ' + it.title); }
       });
       li.appendChild(b);
       var del = el('button', 'row-del lib-del');
@@ -991,6 +1272,8 @@
     if (!url) { flash('Please enter a valid http(s) link'); return; }
     if (sendCtrl({ type: 'load', url: url })) {
       addHistory(url);
+      browsing = false;
+      $('cast-error').hidden = true;
       flash('Casting…');
     }
   }
@@ -1002,23 +1285,64 @@
     return digits.length === 6 ? digits : null;
   }
 
+  var codeBoxes = Array.prototype.slice.call(document.querySelectorAll('#code input'));
+  function typedCode() { return codeBoxes.map(function (b) { return b.value; }).join(''); }
+  // Digits typed, pasted or auto-filled into box i; extra ones flow into the next boxes.
+  function fillCode(i, text) {
+    var digits = text.replace(/\D/g, '');
+    if (digits.length === 6) i = 0;
+    codeBoxes[i].value = '';
+    for (var k = 0; k < digits.length && i < 6; k++, i++) codeBoxes[i].value = digits[k];
+    codeBoxes[Math.min(i, 5)].focus();
+    if (parseCode(typedCode())) setRoom(typedCode()); // connect as soon as 6 digits are there
+  }
+  codeBoxes.forEach(function (box, i) {
+    box.addEventListener('focus', function () { box.select(); });
+    box.addEventListener('input', function () { fillCode(i, box.value); });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Backspace' && !box.value && i > 0) {
+        e.preventDefault();
+        codeBoxes[i - 1].value = '';
+        codeBoxes[i - 1].focus();
+      } else if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); codeBoxes[i - 1].focus(); }
+      else if (e.key === 'ArrowRight' && i < 5) { e.preventDefault(); codeBoxes[i + 1].focus(); }
+      else if (e.key === 'Enter') $('pair-btn').click();
+    });
+  });
   $('pair-btn').addEventListener('click', function () {
-    var code = parseCode($('code').value);
+    var code = parseCode(typedCode());
     if (!code) { flash('The code has 6 digits'); return; }
     setRoom(code);
   });
-  $('code').addEventListener('input', function () {
-    if (parseCode(this.value)) $('pair-btn').click(); // connect as soon as 6 digits are typed
+
+  $('choose-phone').addEventListener('click', function () {
+    localStorage.setItem(SEEN_KEY, '1');
+    go('home');
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
+    b.addEventListener('click', function () { go(b.getAttribute('data-go')); });
+  });
+  // Forgets the TV and shows the screen `to`.
+  function leaveTv(to) { nav = to; setRoom(''); }
+  $('back').addEventListener('click', function () {
+    if (screen === 'remote') { browsing = true; setStatus(); }
+    else if (screen === 'error') leaveTv('home');
+    else go(BACK[screen]);
+  });
+  $('now-bar').addEventListener('click', function () { browsing = false; setStatus(); });
+  $('cancel').addEventListener('click', function () { leaveTv('home'); });
+  $('error-code').addEventListener('click', function () { leaveTv('code'); });
+  $('retry').addEventListener('click', function () {
+    waitingSince = Date.now();
+    noServer = wasConnected = false;
+    setStatus();
+    if (!signal) startSignal();
+    else { connecting = false; connectPeer(); }
   });
   $('change-code').addEventListener('click', function () {
-    if (!confirm('Disconnect from this TV?')) return;
-    $('code').value = '';
-    setRoom('');
-    $('code').focus();
+    if (confirm('Disconnect from this TV?')) leaveTv('home');
   });
-  $('status').addEventListener('click', function () {
-    if (room && !isOpen(ctrl)) { connecting = false; connectPeer(); flash('Reconnecting…'); }
-  });
+  $('pick-file').addEventListener('click', function () { $('send-file').click(); });
 
   $('cast').addEventListener('click', function () { cast($('url').value); });
   $('url').addEventListener('keydown', function (e) {
@@ -1088,7 +1412,7 @@
 
   $('open-site').addEventListener('click', function () {
     var url = normalizeUrl($('url').value);
-    if (!url) { flash('Type a website link in the "Cast a link" box first'); return; }
+    if (!url) { flash('Type a website link in the "Video link" box first'); return; }
     var ok = confirm(
       'Open ' + url + ' as a normal website on the TV?\n\n' +
       'The TV leaves MyCast, so this remote stops working until you open MyCast on the TV again.\n\n' +
@@ -1098,16 +1422,18 @@
   });
 
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { stopScan(); return; } // camera off in the background
+    if (screen === 'scan') startScan();
     updateWakeLock();
-    if (room && !isOpen(ctrl)) { connecting = false; connectPeer(); }
+    if (room && !isOpen(ctrl)) { waitingSince = Date.now(); connecting = false; connectPeer(); }
   });
   window.addEventListener('beforeunload', function (e) {
     var unfinished = false;
     offered.forEach(function (o) { var it = tvItem(o.id); if (!it || !it.complete) unfinished = true; });
     if (unfinished) { e.preventDefault(); e.returnValue = ''; }
   });
-  setInterval(function () { setStatus(); renderSends(); }, 3000);
+  setInterval(setStatus, 1000);
+  setInterval(renderSends, 3000);
 
   // Links from the TV's QR code look like ".../?code=123456".
   var params = new URLSearchParams(location.search);
@@ -1116,6 +1442,7 @@
   if (presetCode) {
     room = presetCode;
     localStorage.setItem('mycast.phone.room', presetCode);
+    localStorage.setItem(SEEN_KEY, '1');
     if (history.replaceState) history.replaceState(null, '', location.pathname);
   }
 
@@ -1123,7 +1450,9 @@
   setToggle(false);
   renderHistory();
   renderLibrary();
-  showPairing();
+  var tvUrl = new URL('tv', location.href);
+  $('tv-url').textContent = tvUrl.host + tvUrl.pathname;
+  setStatus();
   startSignal();
 })();
 </script>

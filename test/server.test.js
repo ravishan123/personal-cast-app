@@ -94,7 +94,7 @@ async function main() {
     let r = await get('/');
     assert.strictEqual(r.status, 200);
     assert.match(r.type, /text\/html/);
-    assert.match(r.body, /Connect to your TV/);
+    assert.match(r.body, /Connect to a TV/);
     ok('GET / -> 200 phone remote (index.html)');
 
     r = await get('/tv');
