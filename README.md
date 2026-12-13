@@ -91,6 +91,8 @@ With a mouse: move it to show the controls, click the picture to play/pause, dou
  TV: chunks → IndexedDB → service worker serves /cast/v/<id> with Range → <video>
 ```
 
+![MyCast system architecture](docs/images/architecture.png)
+
 Details are in [docs/architecture.md](docs/architecture.md).
 
 ## Development

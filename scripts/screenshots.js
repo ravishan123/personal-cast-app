@@ -66,7 +66,7 @@ const BROWSERS = [
     await tv.goto(BASE + '/tv');
     await tv.waitForFunction(() => /^\d{3} \d{3}$/.test(document.getElementById('code').textContent));
     await tv.evaluate(() => { document.getElementById('hint').hidden = true; });
-    await wait(800);
+    await wait(1600); // let the entrance animations finish
     await tv.screenshot({ path: path.join(OUT, 'tv-pairing.png') });
 
     await phone.evaluate(() => {
@@ -74,7 +74,7 @@ const BROWSERS = [
       localStorage.setItem('mycast.history', JSON.stringify(['https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://example.com/live/stream.m3u8']));
     });
     await phone.reload();
-    await wait(500);
+    await wait(900);
     await phone.screenshot({ path: path.join(OUT, 'phone-pair.png') });
 
     const code = (await tv.$eval('#code', (e) => e.textContent)).replace(' ', '');

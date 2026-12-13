@@ -189,6 +189,23 @@ async function makeVideo(page, seconds) {
     await until(() => phone.$eval('#now-title', (e) => e.textContent === 'Film A'), 5000, 'now playing');
     ok('the phone shows what is playing');
 
+    // Recorded WebM files have no duration until the browser has looked for the end.
+    await tv.evaluate(() => new Promise((r) => {
+      const v = document.getElementById('video');
+      if (isFinite(v.duration)) return r();
+      v.addEventListener('durationchange', function f() { if (isFinite(v.duration)) { v.removeEventListener('durationchange', f); r(); } });
+      v.currentTime = 1e9;
+    }));
+    await until(() => phone.$eval('#scrub', (e) => !e.disabled && Number(e.max) > 10), 5000, 'seek bar enabled');
+    const bar = await (await phone.$('#scrub')).boundingBox();
+    await phone.mouse.move(bar.x + bar.width * 0.8, bar.y + bar.height / 2);
+    await phone.mouse.down();
+    await phone.mouse.move(bar.x + bar.width * 0.2, bar.y + bar.height / 2, { steps: 5 });
+    await phone.mouse.up();
+    await until(() => tv.evaluate(() => { const v = document.getElementById('video'); return v.currentTime > 3 && v.currentTime < 10; }), 5000, 'seek from the phone');
+    await tv.evaluate(() => document.getElementById('video').play());
+    ok('dragging the seek bar on the phone moves the TV video');
+
     // TV player controls, like YouTube.
     await tv.mouse.move(640, 360);
     await tv.mouse.move(650, 370);

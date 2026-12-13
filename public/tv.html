@@ -9,6 +9,7 @@
   :root {
     --label: #fff; --label2: rgba(235,235,245,.62); --label3: rgba(235,235,245,.32);
     --accent: #0a84ff; --red: #ff453a; --green: #30d158; --orange: #ff9f0a;
+    --spring: cubic-bezier(.34,1.56,.64,1); --ease: cubic-bezier(.22,.8,.3,1);
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Noto Sans Sinhala", "Helvetica Neue", Arial, sans-serif;
   }
   html, body { margin: 0; height: 100%; background: #000; color: var(--label); overflow: hidden;
@@ -25,9 +26,12 @@
 
   /* Idle / pairing screen */
   #idle { display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(1200px 700px at 20% 10%, rgba(10,132,255,.22), transparent 60%),
-                radial-gradient(900px 600px at 90% 100%, rgba(94,92,230,.20), transparent 60%), #000; }
-  .pair { display: flex; align-items: center; max-width: 86vw; }
+    background: #000; overflow: hidden; animation: fade-in .4s ease; }
+  #idle.leaving { animation: none; opacity: 0; transition: opacity .35s ease; pointer-events: none; }
+  .glow { position: absolute; width: 90vw; height: 90vw; border-radius: 50%; will-change: transform; }
+  .glow-a { top: -52vw; left: -28vw; background: radial-gradient(closest-side, rgba(10,132,255,.30), transparent); animation: drift-a 26s ease-in-out infinite alternate; }
+  .glow-b { bottom: -60vw; right: -30vw; background: radial-gradient(closest-side, rgba(94,92,230,.32), transparent); animation: drift-b 32s ease-in-out infinite alternate; }
+  .pair { position: relative; display: flex; align-items: center; max-width: 86vw; }
   .pair-text { max-width: 44vw; margin-right: 6vw; }
   .brand { display: flex; align-items: center; font-size: 2vw; font-weight: 600; color: var(--label2); margin-bottom: 2.2vw; }
   .brand svg { width: 2.8vw; height: 2.8vw; margin-right: 1vw; }
@@ -36,14 +40,17 @@
   .code-label { font-size: 1.35vw; color: var(--label2); margin-bottom: .4vw; }
   .code-label b { color: var(--label); font-weight: 600; }
   #code { font-size: 6.4vw; font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-  .qr-card { background: #fff; border-radius: 2.2vw; padding: 2vw; box-shadow: 0 2vw 6vw rgba(0,0,0,.5); }
+  #code span { display: inline-block; white-space: pre; animation: digit .55s var(--spring) backwards; }
+  .qr-card { position: relative; background: #fff; border-radius: 2.2vw; padding: 2vw; box-shadow: 0 2vw 6vw rgba(0,0,0,.5); }
   #qr { width: 22vw; height: 22vw; }
   #qr svg { width: 100%; height: 100%; }
   .qr-caption { text-align: center; color: #1c1c1e; font-size: 1.25vw; font-weight: 600; margin-top: 1vw; }
   .chip { display: inline-flex; align-items: center; margin-top: 2.6vw; padding: .7vw 1.3vw; border-radius: 999px;
     background: rgba(118,118,128,.24); font-size: 1.35vw; color: var(--label2); }
   .dot { width: .8vw; height: .8vw; border-radius: 50%; background: var(--red); margin-right: .8vw; }
-  .chip.ok .dot { background: var(--green); }
+  .chip.ok .dot { background: var(--green); animation: pulse 2s ease-in-out infinite; }
+  .chip.linked .dot { animation: none; }
+  .chip.linked { color: var(--label); animation: pop-in .45s var(--spring); }
   #idle-error { font-size: 1.5vw; color: #ff8a80; margin-top: 1.4vw; min-height: 1em; max-width: 44vw; }
   .idle-foot { position: fixed; left: 0; right: 0; bottom: 3vw; text-align: center; font-size: 1.2vw; color: var(--label3); }
   .idle-foot span + span::before { content: "·"; margin: 0 1vw; }
@@ -52,6 +59,9 @@
   /* Player controls (YouTube-style: appear on mouse move / key press, hide while playing) */
   #chrome { pointer-events: none; opacity: 0; transition: opacity .25s ease; }
   #chrome.show { opacity: 1; }
+  #chrome .bar-top { transform: translateY(-2vw); transition: transform .35s var(--ease); }
+  #chrome .bar-bottom { transform: translateY(2vw); transition: transform .35s var(--ease); }
+  #chrome.show .bar-top, #chrome.show .bar-bottom { transform: none; }
   #chrome.show .bar-top, #chrome.show .bar-bottom { pointer-events: auto; }
   .bar-top { position: absolute; left: 0; right: 0; top: 0; padding: 2.6vw 3vw 6vw;
     background: linear-gradient(rgba(0,0,0,.7), rgba(0,0,0,0)); }
@@ -89,15 +99,46 @@
     background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; }
   #center-icon svg { width: 3.4vw; height: 3.4vw; color: #fff; }
   #center-icon.pop { animation: pop .6s ease-out; }
+  /* Skips appear on the side they go to, with a ripple (like YouTube). */
+  #center-icon.side-back { left: 22%; } #center-icon.side-fwd { left: 78%; }
+  #center-icon::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; border: .25vw solid rgba(255,255,255,.7); opacity: 0; }
+  #center-icon.pop::after { animation: ring .6s ease-out; }
   @keyframes pop { 0% { opacity: 1; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.35); } }
   #spinner { position: fixed; top: 50%; left: 50%; width: 4.4vw; height: 4.4vw; margin: -2.2vw 0 0 -2.2vw; border-radius: 50%;
     border: .4vw solid rgba(255,255,255,.2); border-top-color: #fff; animation: spin .9s linear infinite; pointer-events: none; }
+  @keyframes ring { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+  @keyframes halo { 0% { opacity: .55; transform: scale(1); } 60%, 100% { opacity: 0; transform: scale(1.13); } }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(2vw); } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(.85); } }
+  @keyframes digit { from { opacity: 0; transform: translateY(45%) scale(.8); } }
+  @keyframes drift-a { to { transform: translate(16vw, 9vw) scale(1.12); } }
+  @keyframes drift-b { to { transform: translate(-18vw, -8vw) scale(1.1); } }
+  .pair-text > * { animation: rise .6s var(--ease) backwards; }
+  .pair-text > h1 { animation-delay: .07s; } .pair-text > .lead { animation-delay: .14s; } .pair-text > .code-label { animation-delay: .2s; }
+  .qr-card { animation: pop-in .6s var(--ease) .15s backwards; }
+  .qr-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: inherit; border: .25vw solid rgba(255,255,255,.7);
+    opacity: 0; pointer-events: none; animation: halo 3.4s ease-out 1s infinite; }
+  .linked .qr-card::before { animation: none; }
+  #vol-hud { position: fixed; top: 3vw; left: 50%; width: 24vw; margin-left: -12vw; box-sizing: border-box; padding: 1vw 1.6vw; border-radius: 1.2vw;
+    display: flex; align-items: center; background: rgba(44,44,46,.92); opacity: 0; transform: translateY(-1vw); pointer-events: none;
+    transition: opacity .25s, transform .35s var(--spring); }
+  #vol-hud.show { opacity: 1; transform: none; }
+  #vol-icon svg { width: 2vw; height: 2vw; margin-right: 1vw; }
+  .vol-track { flex: 1; height: .5vw; border-radius: .25vw; background: rgba(255,255,255,.22); overflow: hidden; }
+  #vol-fill { height: 100%; background: #fff; transform-origin: left; transition: transform .18s ease-out; }
+  #vol-num { width: 3vw; margin-left: 1vw; text-align: right; font-size: 1.4vw; font-variant-numeric: tabular-nums; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
   #toast { position: fixed; top: 3vw; left: 50%; transform: translate(-50%, -1vw); max-width: 70vw; padding: 1vw 1.8vw; border-radius: 1.2vw;
-    font-size: 1.6vw; text-align: center; opacity: 0; transition: opacity .3s, transform .3s;
+    font-size: 1.6vw; text-align: center; opacity: 0; transition: opacity .3s, transform .4s var(--spring);
     background: rgba(44,44,46,.9); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 1vw 3vw rgba(0,0,0,.4); }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    #center-icon.pop { opacity: 1; }
+  }
 </style>
 </head>
 <body>
@@ -106,15 +147,16 @@
 <div id="surface" class="full"></div>
 
 <div id="idle" class="full">
+  <div class="glow glow-a"></div><div class="glow glow-b"></div>
   <div class="pair">
     <div class="pair-text">
       <div class="brand">
         <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a84ff"/><rect x="7" y="9" width="18" height="12" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 25h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M13.5 13v4l3.5-2z" fill="#fff"/></svg>
         MyCast
       </div>
-      <h1>Ready to cast</h1>
-      <p class="lead">Scan the code with your phone's camera to connect. Videos go straight over your Wi-Fi.</p>
-      <div class="code-label">Or open <b id="phone-host"></b> and enter</div>
+      <h1 id="idle-title">Ready to cast</h1>
+      <p id="idle-lead" class="lead">Scan the code with your phone's camera to connect. Videos go straight over your Wi-Fi.</p>
+      <div class="code-label"><span id="code-lead">Or open</span> <b id="phone-host"></b> and enter</div>
       <div id="code">––– –––</div>
       <div id="conn" class="chip"><span class="dot"></span><span id="conn-text">Starting…</span></div>
       <div id="idle-error"></div>
@@ -155,6 +197,7 @@
   </div>
 </div>
 
+<div id="vol-hud" aria-hidden="true"><span id="vol-icon"></span><div class="vol-track"><div id="vol-fill"></div></div><span id="vol-num"></span></div>
 <div id="toast"></div>
 
 <script src="config.js"></script>
@@ -282,7 +325,11 @@
 
   // ---------- Screens ----------
 
+  var idleTimer = null;
+
   function showIdle(errorText) {
+    clearTimeout(idleTimer);
+    $('idle').classList.remove('leaving');
     $('idle').style.display = 'flex';
     $('idle-error').textContent = errorText || '';
     $('chrome').className = 'full';
@@ -290,13 +337,44 @@
   }
 
   function hideIdle() {
-    $('idle').style.display = 'none';
     $('idle-error').textContent = '';
+    if ($('idle').style.display === 'none') return;
+    $('idle').classList.add('leaving'); // fades out over the video
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { $('idle').style.display = 'none'; }, 380);
   }
 
-  function setConn(text, ok) {
+  function setConn(text, ok, linked) {
     $('conn-text').textContent = text;
-    $('conn').className = ok ? 'chip ok' : 'chip';
+    $('conn').className = 'chip' + (ok ? ' ok' : '') + (linked ? ' linked' : '');
+    $('idle').classList.toggle('linked', !!linked);
+    $('idle-title').textContent = linked ? 'Phone connected' : 'Ready to cast';
+    $('code-lead').textContent = linked ? 'To add another phone, open' : 'Or open';
+    $('idle-lead').textContent = linked
+      ? 'Choose a video or paste a link on your phone. It starts here in seconds.'
+      : 'Scan the code with your phone\'s camera to connect. Videos go straight over your Wi-Fi.';
+  }
+
+  // One element per character, so the digits can appear one after another.
+  function showCode(text) {
+    var box = $('code');
+    box.textContent = '';
+    text.split('').forEach(function (c, i) {
+      var d = document.createElement('span');
+      d.textContent = c;
+      d.style.animationDelay = (0.25 + i * 0.06) + 's';
+      box.appendChild(d);
+    });
+  }
+
+  var volTimer = null;
+  function showVolume() {
+    $('vol-icon').innerHTML = state.volume === 0 ? ICON.mute : ICON.vol;
+    $('vol-fill').style.transform = 'scaleX(' + state.volume + ')';
+    $('vol-num').textContent = Math.round(state.volume * 100);
+    $('vol-hud').className = 'show';
+    clearTimeout(volTimer);
+    volTimer = setTimeout(function () { $('vol-hud').className = ''; }, 1300);
   }
 
   // ---------- Player controls (YouTube-style) ----------
@@ -380,12 +458,16 @@
     }
   }
 
-  function flashCenter(html) {
+  var centerTimer = null;
+
+  function flashCenter(html, side) {
     var c = $('center-icon');
     c.innerHTML = html;
     c.className = '';
     void c.offsetWidth; // restart the animation
-    c.className = 'pop';
+    c.className = 'pop' + (side ? ' side-' + side : '');
+    clearTimeout(centerTimer);
+    centerTimer = setTimeout(function () { c.className = ''; }, 650);
   }
 
   function togglePlay() {
@@ -402,7 +484,7 @@
     var p = state.player;
     if (!p) return;
     p.seekBy(by);
-    flashCenter(by < 0 ? ICON.back : ICON.fwd);
+    if (by < 0) flashCenter(ICON.back, 'back'); else flashCenter(ICON.fwd, 'fwd');
     showChrome();
   }
 
@@ -1372,7 +1454,7 @@
     }
     else if (!state.signalOnline && !phones) setConn('Offline. Check the internet connection…', false);
     else if (!phones) setConn('Waiting for your phone', true);
-    else setConn(phones + (phones === 1 ? ' phone' : ' phones') + ' connected', true);
+    else setConn(phones + (phones === 1 ? ' phone' : ' phones') + ' connected', true, true);
   }
 
   function closeSession(s) {
@@ -1439,11 +1521,15 @@
     var p = state.player;
     switch (m.type) {
       case 'load': load({ url: m.url, title: m.title, subtitleVtt: m.subtitleVtt }); break;
-      case 'play': if (p) { p.play(); bumpOverlay(); } break;
-      case 'pause': if (p) { p.pause(); bumpOverlay(); } break;
+      case 'play': if (p) { p.play(); flashCenter(ICON.play); bumpOverlay(); } break;
+      case 'pause': if (p) { p.pause(); flashCenter(ICON.pause); bumpOverlay(); } break;
       case 'seek': {
+        if (typeof m.to === 'number') { // dragged the phone's seek bar
+          if (p && isFinite(m.to)) { p.seekTo(m.to); bumpOverlay(); }
+          break;
+        }
         var by = Number(m.by);
-        if (p && isFinite(by)) { p.seekBy(by); bumpOverlay(); toast((by > 0 ? '+' : '') + by + 's', 1000); }
+        if (p && isFinite(by)) seekBy(by);
         break;
       }
       case 'volume': {
@@ -1451,7 +1537,7 @@
         if (!isFinite(v)) break;
         state.volume = Math.min(1, Math.max(0, v));
         if (p) p.setVolume(state.volume);
-        toast('Volume ' + Math.round(state.volume * 100) + '%', 1000);
+        showVolume();
         break;
       }
       case 'stop': stop(); break;
@@ -1502,7 +1588,7 @@
     var params = new URLSearchParams(location.search);
     room = (!params.has('newcode') && localStorage.getItem('mycast.tv.room')) || window.MyCast.randomCode();
     localStorage.setItem('mycast.tv.room', room);
-    $('code').textContent = room.slice(0, 3) + ' ' + room.slice(3);
+    showCode(room.slice(0, 3) + ' ' + room.slice(3));
     phoneBase().then(function (base) {
       var phoneUrl = new URL(base);
       $('phone-host').textContent = (phoneUrl.host + phoneUrl.pathname).replace(/\/$/, '');

@@ -1,5 +1,9 @@
 # Architecture
 
+![MyCast system architecture](images/architecture.png)
+
+Editable source: [architecture.svg](images/architecture.svg).
+
 ## Pieces
 
 | File | Role |
@@ -26,7 +30,7 @@ The TV picks a random 6-digit room code (kept in `localStorage`, so it survives 
 
 The phone makes the WebRTC offer, with two data channels:
 
-- `ctrl`: JSON commands and status (`load`, `play`, `pause`, `seek`, `volume`, `stop`, `offer-file`, `play-file`, `delete-file`, `get-library`; TV → phone: `status`, `library`, `file-ack`, `need`).
+- `ctrl`: JSON commands and status (`load`, `play`, `pause`, `seek` (`by` seconds, or `to` a position), `volume`, `stop`, `offer-file`, `play-file`, `delete-file`, `get-library`; TV → phone: `status`, `library`, `file-ack`, `need`).
 - `data`: binary video chunks.
 
 In the mailbox modes, ICE is non-trickle (gather up to 3 s, then send one SDP). The offer carries a nonce so stale answers are ignored. STUN is `stun.l.google.com`; on the same LAN, host candidates connect directly.

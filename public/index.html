@@ -23,6 +23,7 @@
     --sep: rgba(84,84,88,.55); --accent: #0a84ff; --accent-press: #0060df;
     --red: #ff453a; --green: #30d158; --orange: #ff9f0a;
     --radius: 18px;
+    --spring: cubic-bezier(.34,1.56,.64,1); --ease: cubic-bezier(.22,.8,.3,1);
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans Sinhala", "Helvetica Neue", Arial, sans-serif;
   }
   @media (prefers-color-scheme: light) {
@@ -122,10 +123,9 @@
   .eyebrow { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--label2); }
   .now-title { font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
   .now-title.error { color: var(--red); white-space: normal; font-size: 15px; }
-  .scrub { margin: 18px 0 6px; }
+  .scrub { margin: 10px 0 6px; }
   .track { height: 5px; border-radius: 3px; background: var(--fill2); overflow: hidden; }
-  #now-fill { height: 100%; width: 0; background: var(--label); border-radius: 3px; transition: width .4s linear; }
-  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--label2); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--label2); margin-top: -4px; font-variant-numeric: tabular-nums; }
   .transport { display: flex; align-items: center; justify-content: center; margin: 6px 0 12px; }
   .ibtn { background: none; border: 0; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--label); transition: transform .12s, background .12s; }
   .ibtn:active { transform: scale(.9); background: var(--fill); }
@@ -140,13 +140,27 @@
     background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
   input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--fill2); }
   input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  /* Filled part of a slider: --f is 0..1, --thumb the knob size. */
+  input[type=range] { --f: 0; --thumb: 26px; --on: var(--accent);
+    --paint: linear-gradient(var(--on), var(--on)) 0 0 / calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--f)) 100% no-repeat, var(--fill2); }
+  input[type=range]::-webkit-slider-runnable-track { background: var(--paint); }
+  input[type=range]::-moz-range-track { background: var(--paint); }
+  #scrub { display: block; width: 100%; margin: 0; --thumb: 16px; --on: var(--label); cursor: pointer; touch-action: pan-y; }
+  #scrub::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5.5px; transition: transform .18s var(--spring); }
+  #scrub::-moz-range-thumb { width: 16px; height: 16px; transition: transform .18s var(--spring); }
+  #scrub:active::-webkit-slider-thumb { transform: scale(1.5); }
+  #scrub:active::-moz-range-thumb { transform: scale(1.5); }
+  #scrub:disabled { cursor: default; --f: 0 !important; --thumb: 0px; }
+  #scrub:disabled::-webkit-slider-thumb { opacity: 0; }
+  #scrub:disabled::-moz-range-thumb { opacity: 0; }
+  input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
   .stop { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--red); font-size: 16px; font-weight: 500; padding: 8px 16px; }
 
   /* Sends */
   .send { margin-top: 14px; }
   .send-top { display: flex; justify-content: space-between; font-size: 14px; }
-  .send-top span:first-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 10px; }
-  .send-top span:last-child { color: var(--label2); font-variant-numeric: tabular-nums; flex: none; }
+  .send-top .send-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 10px; }
+  .send-top .send-pct { color: var(--label2); font-variant-numeric: tabular-nums; flex: none; }
   .send .track { margin-top: 8px; }
   .send-fill { height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .4s; }
   .send.done .send-fill { background: var(--green); }
@@ -156,10 +170,54 @@
   #flash { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: 88vw;
     padding: 12px 18px; border-radius: 14px; font-size: 15px; text-align: center; pointer-events: none; opacity: 0;
     color: var(--label); background: rgba(44,44,46,.92); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-    box-shadow: 0 8px 30px rgba(0,0,0,.3); transition: opacity .25s, transform .25s; }
+    box-shadow: 0 8px 30px rgba(0,0,0,.3); transition: opacity .25s, transform .35s var(--spring); }
   @media (prefers-color-scheme: light) { #flash { background: rgba(255,255,255,.95); } }
   #flash.show { opacity: 1; transform: translate(-50%, 0); }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* Motion: only transform and opacity, so it stays smooth on slow phones. */
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(.6); } }
+  @keyframes ring { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
+  @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+  @keyframes nudge-back { 40% { transform: rotate(-38deg); } }
+  @keyframes nudge-fwd { 40% { transform: rotate(38deg); } }
+  #pair-view, #main-view > * { animation: rise .5s var(--ease) backwards; }
+  #main-view > :nth-child(2) { animation-delay: .06s; } #main-view > :nth-child(3) { animation-delay: .12s; }
+  #main-view > :nth-child(4) { animation-delay: .18s; } #main-view > :nth-child(n+5) { animation-delay: .24s; }
+  .list li.enter, .send { animation: rise .35s var(--ease) backwards; }
+
+  .hero-icon { position: relative; }
+  .hero-icon svg { position: relative; }
+  .hero-icon::before, .hero-icon::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: inherit;
+    border: 2px solid var(--accent); opacity: 0; pointer-events: none; animation: ring 2.8s ease-out infinite; }
+  .hero-icon::after { animation-delay: 1.4s; }
+
+  .chip .dot { position: relative; transition: background .3s; }
+  .chip.ok .dot::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; background: var(--green);
+    opacity: 0; animation: ring 1s ease-out 2; }
+
+  .art { position: relative; }
+  .art svg { transition: opacity .25s, transform .35s var(--spring); }
+  .eq { position: absolute; top: 16px; bottom: 16px; left: 15px; right: 15px; display: flex; justify-content: space-between;
+    opacity: 0; transition: opacity .25s; }
+  .eq i { width: 4px; border-radius: 2px; background: #fff; transform: scaleY(.25); transform-origin: bottom; }
+  #now[data-state=playing] .art svg { opacity: 0; transform: scale(.6); }
+  #now[data-state=playing] .eq { opacity: 1; }
+  #now[data-state=playing] .eq i { animation: eq .55s ease-in-out infinite alternate; }
+  #now[data-state=playing] .eq i:nth-child(2) { animation-duration: .42s; animation-delay: -.2s; }
+  #now[data-state=playing] .eq i:nth-child(3) { animation-duration: .68s; animation-delay: -.4s; }
+  #now[data-state=playing] .eq i:nth-child(4) { animation-duration: .5s; animation-delay: -.1s; }
+  #now[data-state=loading] .art svg { animation: pulse 1.2s ease-in-out infinite; }
+
+  .ibtn { transition: transform .3s var(--spring), background .15s; }
+  #toggle svg { animation: pop-in .28s var(--spring); }
+  .ibtn.nudge-back svg { animation: nudge-back .4s var(--ease); }
+  .ibtn.nudge-fwd svg { animation: nudge-fwd .4s var(--ease); }
+  .btn { transition: transform .3s var(--spring), background .15s; }
+  .send.done .send-pct { color: var(--green); font-weight: 600; animation: pop-in .4s var(--spring); }
+  .send-fill { transition: width .7s var(--ease), background .4s; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -188,14 +246,14 @@
 <main id="main-view" hidden>
   <section class="card" id="now">
     <div class="now-head">
-      <div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+      <div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
       <div class="now-text">
         <div class="eyebrow" id="now-state">Idle</div>
         <div class="now-title" id="now-title">Nothing playing</div>
       </div>
     </div>
     <div class="scrub">
-      <div class="track"><div id="now-fill"></div></div>
+      <input id="scrub" type="range" min="0" max="1" step="1" value="0" disabled aria-label="Position in the video">
       <div class="times"><span id="now-pos">0:00</span><span id="now-dur"></span></div>
     </div>
     <div class="transport">
@@ -448,10 +506,32 @@
     $('now-state').textContent = STATE_LABEL[st.state] || st.state;
     var d = Number(st.duration), t = Number(st.time) || 0;
     var hasTime = ['idle', 'error', 'left'].indexOf(st.state) === -1;
-    $('now-pos').textContent = hasTime ? fmt(t) : '0:00';
-    $('now-dur').textContent = !hasTime ? '' : d > 0 ? '-' + fmt(d - t) : d < 0 ? 'LIVE' : '';
-    $('now-fill').style.width = hasTime && d > 0 ? Math.min(100, (t / d) * 100) + '%' : '0%';
+    $('now').setAttribute('data-state', st.state);
+    var scrub = $('scrub');
+    var seekable = hasTime && d > 0;
+    scrub.disabled = !seekable;
+    if (!seekable) scrubbing = false;
+    if (!scrubbing) {
+      if (seekable) {
+        scrub.max = String(Math.max(1, Math.floor(d)));
+        scrub.value = String(Math.floor(t));
+      }
+      paintScrub();
+      $('now-pos').textContent = hasTime ? fmt(t) : '0:00';
+      $('now-dur').textContent = !hasTime ? '' : d > 0 ? '-' + fmt(d - t) : d < 0 ? 'LIVE' : '';
+    }
     setToggle(st.state === 'playing' || st.state === 'loading');
+  }
+
+  // Colours a slider up to its knob.
+  function paintRange(input) {
+    input.style.setProperty('--f', String(Number(input.value) / (Number(input.max) || 1)));
+  }
+
+  var scrubbing = false; // finger on the seek bar: ignore the TV's position until it is released
+  function paintScrub() {
+    paintRange($('scrub'));
+    $('scrub').setAttribute('aria-valuetext', fmt(Number($('scrub').value)));
   }
 
   function setToggle(playing) {
@@ -618,6 +698,7 @@
       if (!volumeSynced && typeof m.volume === 'number' && isFinite(m.volume)) {
         volumeSynced = true;
         $('volume').value = String(Math.round(m.volume * 100));
+        paintRange($('volume'));
       }
       if ((m.fileId || null) !== (prevFile || null)) renderLibrary();
     } else if (m.type === 'library') {
@@ -737,28 +818,44 @@
     return null;
   }
 
+  // Rows are kept and updated in place, so progress bars glide and animations play once.
+  var sendRows = new Map(); // file id -> { row, title, pct, fill, note }
+
+  function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
+
+  function createSendRow() {
+    var r = { row: el('div', 'send'), title: el('span', 'send-title'), pct: el('span', 'send-pct'),
+              fill: el('div', 'send-fill'), note: el('div', 'send-note') };
+    var top = el('div', 'send-top');
+    top.appendChild(r.title);
+    top.appendChild(r.pct);
+    var track = el('div', 'track');
+    track.appendChild(r.fill);
+    r.row.appendChild(top);
+    r.row.appendChild(track);
+    r.row.appendChild(r.note);
+    $('sends').appendChild(r.row);
+    return r;
+  }
+
   function renderSends() {
-    var box = $('sends');
-    box.innerHTML = '';
+    sendRows.forEach(function (r, id) {
+      if (!offered.has(id)) { r.row.remove(); sendRows.delete(id); }
+    });
     offered.forEach(function (o) {
       var item = tvItem(o.id);
       var pct = item ? Math.floor((item.received / item.size) * 100) : 0;
       var done = !!(item && item.complete);
-      var row = el('div', 'send' + (done ? ' done' : ''));
-      var top = el('div', 'send-top');
-      top.appendChild(el('span', '', o.title));
-      top.appendChild(el('span', '', done ? '✓ 100%' : pct + '% of ' + formatSize(o.file.size)));
-      var track = el('div', 'track');
-      var fill = el('div', 'send-fill');
-      fill.style.width = (done ? 100 : pct) + '%';
-      track.appendChild(fill);
-      row.appendChild(top);
-      row.appendChild(track);
-      row.appendChild(el('div', 'send-note', done
+      var r = sendRows.get(o.id);
+      if (!r) { r = createSendRow(); sendRows.set(o.id, r); }
+      r.row.className = 'send' + (done ? ' done' : '');
+      setText(r.title, o.title);
+      setText(r.pct, done ? '✓ 100%' : pct + '% of ' + formatSize(o.file.size));
+      r.fill.style.width = (done ? 100 : pct) + '%';
+      setText(r.note, done
         ? 'Saved on the TV. You can lock your phone now.'
         : !isOpen(ctrl) ? 'Paused. It continues when the TV is reachable again.'
-        : 'Playing on the TV while it sends. Keep MyCast open until it is done.'));
-      box.appendChild(row);
+        : 'Playing on the TV while it sends. Keep MyCast open until it is done.');
     });
 
     // Unfinished videos the TV knows about, but this page has no file for (after a refresh).
@@ -790,6 +887,8 @@
 
   // ---------- Videos saved on the TV ----------
 
+  var shownVideos = new Set(); // already on screen: only new videos animate in
+
   function renderLibrary() {
     var list = $('library');
     var items = tvLibrary.items || [];
@@ -798,8 +897,10 @@
       list.appendChild(el('li', 'empty', isOpen(ctrl) ? 'No videos on the TV yet.' : 'Connect to see the TV\'s videos.'));
     }
     var playingId = lastStatus && lastStatus.fileId;
+    var before = shownVideos;
+    shownVideos = new Set(items.map(function (it) { return it.id; }));
     items.forEach(function (it) {
-      var li = el('li');
+      var li = el('li', before.has(it.id) ? '' : 'enter');
       var b = el('button', 'row-btn');
       b.type = 'button';
       var text = el('span', 'row-text');
@@ -924,7 +1025,15 @@
     if (e.key === 'Enter') { e.preventDefault(); cast($('url').value); }
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-msg]'), function (b) {
-    b.addEventListener('click', function () { sendCtrl(JSON.parse(b.getAttribute('data-msg'))); });
+    var msg = JSON.parse(b.getAttribute('data-msg'));
+    b.addEventListener('click', function () {
+      sendCtrl(msg);
+      if (msg.type !== 'seek') return;
+      var cls = msg.by < 0 ? 'nudge-back' : 'nudge-fwd';
+      b.classList.remove(cls);
+      void b.offsetWidth; // restart the animation
+      b.classList.add(cls);
+    });
   });
   $('toggle').addEventListener('click', function () {
     var playing = $('toggle').getAttribute('aria-label') === 'Pause';
@@ -942,6 +1051,7 @@
     if (isOpen(ctrl)) ctrl.send(JSON.stringify({ type: 'volume', value: Number(vol.value) / 100 }));
   }
   vol.addEventListener('input', function () {
+    paintRange(vol);
     var wait = 150 - (Date.now() - lastVolSent);
     if (wait <= 0) sendVolume();
     else if (!volTimer) volTimer = setTimeout(sendVolume, wait);
@@ -949,6 +1059,23 @@
   vol.addEventListener('change', sendVolume);
   var savedVol = localStorage.getItem(VOLUME_KEY);
   if (savedVol !== null) vol.value = savedVol;
+  paintRange(vol);
+
+  var scrubBar = $('scrub');
+  scrubBar.addEventListener('input', function () {
+    scrubbing = true;
+    paintScrub();
+    $('now-pos').textContent = fmt(Number(scrubBar.value));
+    $('now-dur').textContent = '-' + fmt(Number(scrubBar.max) - Number(scrubBar.value));
+  });
+  scrubBar.addEventListener('change', function () {
+    scrubbing = false;
+    sendCtrl({ type: 'seek', to: Number(scrubBar.value) });
+  });
+  // Dragged back to where it started: browsers send no "change" event.
+  ['pointerup', 'pointercancel', 'blur'].forEach(function (type) {
+    scrubBar.addEventListener(type, function () { setTimeout(function () { scrubbing = false; }, 0); });
+  });
 
   $('send-file').addEventListener('change', function () {
     if (this.files && this.files.length) startSend(this.files);
