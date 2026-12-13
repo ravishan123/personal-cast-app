@@ -23,7 +23,7 @@ Videos go straight over your Wi-Fi with WebRTC. No app, no account, no upload to
 - **Subtitles.** Select a `.srt` or `.vtt` file with the video (Sinhala and other scripts work).
 - **A real TV player.** YouTube-style controls appear when the mouse moves or a remote key is pressed, then hide again along with the cursor. Includes a seek bar with preview time, ±10 s, volume, subtitles toggle and full screen.
 - **Refresh-proof.** Reload the phone or the TV and everything reconnects. Playback is never interrupted.
-- **Clean, Apple-style UI.** Dark and light mode, system fonts, big touch targets.
+- **Clean, dark UI.** One look on the phone and TV, with big touch targets.
 - **Old TVs welcome.** Plain ES2018, no build step, works on Chrome for Android 10 TV boxes (hosted pairing via PeerJS needs Chrome 80+).
 
 ## Quick start (one computer)
